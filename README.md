@@ -97,6 +97,7 @@
 62ض. `87_mentor_privacy.sql` — خصوصية المرشدين: دالة `mentor_cards` للبيانات العامة وإزالة سياسة كشف صفوف المرشدين
 62ط. `88_rename_facilitator_to_organizer_labels.sql` — «الميسّر» صار «المنظّم» في النصوص الظاهرة (المفتاح الداخلي facilitator باقٍ)
 62ظ. `89_judging_like_incubator.sql` — تحكيم بنمط حاضنة ابتكار 5: مسودة ثم إرسال نهائي (`save_evaluation`)، قفل الجولة، اعتذار مشروع، `judge_projects` للمحكّم، وإصلاح `reassign_judge`
+62غ. `90_import_like_registration_form.sql` — الاستيراد بصيغة استمارة التسجيل: حجم الفريق 6، حقول تفاصيل المشروع، وحفظ ملف الفكرة والتخصص في `import_team`
 63. `68_views_security_invoker.sql` — **مطلوب**: يخضع شاشات العرض الإدارية لسياسات RLS (طُبّق على مشروع seera-hackathon في 24 نوفمبر)
 64. `67_seera_submission_fields.sql` — **اختياري**: فقط إن شغّلت نسخة قديمة من الملف 47 (حقول السجل التجاري/براءة الاختراع). النسخة الحالية من 47 تتضمن الحقول الصحيحة.
 

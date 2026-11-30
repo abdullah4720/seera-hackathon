@@ -289,6 +289,11 @@
   .jd-crit-desc{display:none; font-size:12.5px; color:var(--muted); line-height:1.8; white-space:pre-line; background:var(--border-light); border-radius:9px; padding:10px 12px; margin-top:8px;}
   .jd-crit-desc.open{display:block;}
   .jd-btns{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+  .jd-details{margin-top:14px; padding:12px 14px; background:var(--border-light); border-radius:10px;}
+  .jd-detail{display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-top:1px dashed var(--border); font-size:13px;}
+  .jd-detail:first-of-type{border-top:none;}
+  .jd-detail span{color:var(--muted);}
+  .jd-detail strong{font-weight:600; text-align:left; white-space:pre-line;}
   #jd-search{padding:9px 14px; border:1px solid var(--border); border-radius:20px; font-family:inherit; font-size:13px; background:var(--card); color:var(--ink);}
   #jd-search:focus{outline:none; border-color:var(--gold);}
 </style>
@@ -907,7 +912,8 @@ function openProject(teamId){
         <div><div class="project-card-title">${esc(p.project_title || "لم يقدّم الفريق فكرته بعد")}</div></div>
       </div>
       ${p.project_description ? `<div class="project-card-desc" style="white-space:pre-line">${esc(p.project_description)}</div>` : ""}
-      ${p.project_file_url ? `<a href="${esc(p.project_file_url)}" target="_blank" rel="noopener" class="project-card-file"><i data-lucide="paperclip" style="width:13px;height:13px"></i> فتح ملف المشروع</a>` : ""}
+      ${p.project_file_url ? `<a href="${esc(p.project_file_url)}" target="_blank" rel="noopener" class="project-card-file"><i data-lucide="paperclip" style="width:13px;height:13px"></i> فتح ملف عرض الفكرة</a>` : ""}
+      <div id="jd-details"></div>
     </div>
 
     <div class="card" style="margin-bottom:14px">
@@ -921,8 +927,31 @@ function openProject(teamId){
 
     <div class="card" id="jd-scoring"></div>`;
   renderScoring();
+  loadProjectDetails(p.team_id);
   window.scrollTo({ top: 0, behavior: "smooth" });
   if(window.lucide) lucide.createIcons();
+}
+
+/* تفاصيل المشروع من استمارة التسجيل (custom_fields) بحسب تعريفات الحقول */
+let jdFieldDefs = null;
+async function loadProjectDetails(teamId){
+  const box = document.getElementById("jd-details");
+  if(!box) return;
+  const [defsRes, subRes] = await Promise.all([
+    jdFieldDefs ? Promise.resolve({ data: jdFieldDefs }) :
+      sb.from("submission_field_definitions").select("field_key, label_ar, field_type, display_order").eq("is_active", true).order("display_order"),
+    sb.from("submissions").select("custom_fields").eq("team_id", teamId).order("version", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  jdFieldDefs = defsRes.data || [];
+  const cf = subRes.data?.custom_fields || {};
+  if(jdCurrent?.team_id !== teamId) return;
+  const rows = jdFieldDefs.map(d => {
+    const v = cf[d.field_key];
+    if(v === undefined || v === null || v === "") return "";
+    const shown = d.field_type === "boolean" ? (v === true || v === "true" ? "نعم" : "لا") : String(v);
+    return `<div class="jd-detail"><span>${esc(d.label_ar)}</span><strong>${esc(shown)}</strong></div>`;
+  }).filter(Boolean);
+  box.innerHTML = rows.length ? `<div class="jd-details"><div class="hint" style="font-weight:700;margin-bottom:6px">تفاصيل المشروع من استمارة التسجيل</div>${rows.join("")}</div>` : "";
 }
 
 function backToList(){

@@ -853,10 +853,6 @@ function navigateTo(page){
    (منقول من منصة ابتكار إنفاذ ومكيَّف للسيرة)
    كل صف في الملف = فريق كامل. المعاينة تسبق التنفيذ دائمًا.
    ============================================================ */
-const IMP_MEMBER_COLS = ["الاسم","البريد","الجوال","الدور بالمشروع","الفئة","المدينة","الجنس","الجهة"];
-const IMP_TEAM_COLS = ["رقم التسجيل","اسم الفريق","المسار","عنوان المشروع","وصف المشروع"];
-const IMP_MAX_EXTRA = 4;   // القائد + 4 أعضاء = 5 (الحد الأعلى للفريق)
-let importParsed = null;
 
 function impBox(type, html){
   const s = type === "error" ? "background:#fdeceb;color:var(--danger)" : type === "success" ? "background:#e6f7f3;color:var(--teal)" : "background:var(--border-light);color:var(--ink)";
@@ -875,8 +871,8 @@ async function renderImportTeams(){
     <div class="card">
       <h3 style="margin:0 0 6px">الخطوة الأولى: اختيار الملف</h3>
       <p class="hint" style="margin:0 0 14px">
-        استخدم القالب المعتمد (زر «تحميل القالب»). كل صف يمثّل فريقًا كاملًا: القائد وحتى ${IMP_MAX_EXTRA} أعضاء.
-        المسار: «رحلة السيرة النبوية» أو «البصمة الرقمية في السيرة النبوية». البريد والجوال إلزاميان لكل عضو، فالجوال هو ما يفعّل به المشارك حسابه.
+        استخدم القالب (زر «تحميل القالب») أو ارفع ملف تصدير استمارة التسجيل كما هو. كل صف = فريق: بيانات المشروع ثم قائد الفريق وحتى ${IMP_MAX_EXTRA} أعضاء.
+        تُقرأ الأعمدة بأسمائها، وتُتخطّى تلقائيًا أرقام ورقة «المستبعد» إن وُجدت. البريد والجوال إلزاميان لكل عضو، فالجوال هو ما يفعّل به المشارك حسابه.
       </p>
       <input type="file" id="imp-file" accept=".xlsx,.xls" onchange="parseImportFile()">
       <div id="imp-summary" style="margin-top:16px"></div>
@@ -900,32 +896,115 @@ async function renderImportTeams(){
   if(window.lucide) lucide.createIcons();
 }
 
+/* ============================================================
+   الاستيراد على صيغة استمارة التسجيل (sql/90)
+   • القالب: صفّا عناوين — المجموعات (بيانات المشروع / قائد الفريق /
+     عضو 1 … عضو 5) ثم أسماء الحقول كما في الاستمارة.
+   • يقرأ أيضًا ملف تصدير الاستمارة كما هو (صف عناوين واحد بلاحقة _1 _2…).
+   • الأعمدة تُقرأ بالاسم لا بالموضع، فترتيبها لا يهم.
+   • ورقة «المستبعد» إن وُجدت: أرقام تسجيلها تُتخطّى.
+   ============================================================ */
+const IMP_MAX_EXTRA = 5;   // القائد + 5 أعضاء = 6 (حد الاستمارة)
+const IMP_PROJECT_COLS = ["رقم المشروع","اسم الفريق","المسار","عنوان المشروع","وصف الفكرة",
+  "القيمة النبوية المستهدفة","الفئة المستفيدة","نوع المشروع","رابط ملف عرض الفكرة (PDF)",
+  "هل لدى الفريق خبرة سابقة في مشاريع مشابهة؟","هل يوجد نموذج أولي (Prototype)؟","الأدوات أو التقنيات المستخدمة"];
+const IMP_MEMBER_COLS = ["الاسم","البريد الإلكتروني","رقم الجوال","الفئة","الجنس","الجهة التعليمية","التخصص"];
+let importParsed = null;
+
+/* اسم العمود → مفتاح (المشروع أولًا: «الفئة المستفيدة» قبل «الفئة») */
+function impKey(h){
+  const s = (h ?? "").toString().replace(/_\d+$/, "").replace(/\((label|value)\)/g, "").replace(/\s+/g, " ").trim();
+  if(!s) return null;
+  const P = [
+    ["reg_no", /رقم (المشروع|التسجيل)/], ["team_name", /اسم الفريق/], ["track", /المسار|مسار المشاركة/],
+    ["project_title", /عنوان المشروع/], ["project_desc", /وصف (الفكرة|المشروع)/],
+    ["c:prophetic_value", /القيمة النبوية/], ["c:target_audience", /الفئة المستفيدة/], ["c:project_type", /نوع المشروع/],
+    ["file_url", /ملف عرض الفكرة|رابط ملف/], ["c:prior_experience", /خبرة سابقة/], ["c:has_prototype", /نموذج أولي/],
+    ["c:tools", /الأدوات|التقنيات/], ["skip", /عدد أعضاء|أقر|Increment|Timestamp|Last Updated|Created By|Updated By|Entry Status|^IP$|^ID$|^Key$/i],
+  ];
+  for(const [k, re] of P) if(re.test(s)) return k;
+  const M = [["m:name", /^الاسم/], ["m:email", /البريد/], ["m:phone", /الجوال/], ["m:category", /^الفئة/],
+             ["m:gender", /الجنس/], ["m:org", /الجهة/], ["m:specialization", /التخصص/], ["m:city", /المدينة/], ["m:role", /الدور/]];
+  for(const [k, re] of M) if(re.test(s)) return k;
+  return null;
+}
+
 function downloadImportTemplate(){
-  const groups = ["بيانات الفريق", "", "", "", "", "القائد", ...Array(7).fill("")];
-  for(let m = 2; m <= IMP_MAX_EXTRA + 1; m++) groups.push(`العضو ${m}`, ...Array(7).fill(""));
-  const head = [...IMP_TEAM_COLS, ...IMP_MEMBER_COLS];
+  const groups = ["بيانات المشروع", ...Array(IMP_PROJECT_COLS.length - 1).fill(""), "قائد الفريق", ...Array(IMP_MEMBER_COLS.length - 1).fill("")];
+  for(let m = 1; m <= IMP_MAX_EXTRA; m++) groups.push(`عضو ${m}`, ...Array(IMP_MEMBER_COLS.length - 1).fill(""));
+  const head = [...IMP_PROJECT_COLS, ...IMP_MEMBER_COLS];
   for(let m = 0; m < IMP_MAX_EXTRA; m++) head.push(...IMP_MEMBER_COLS);
-  const sample = ["S-001", "فريق النور", "رحلة السيرة النبوية", "رحلة الهجرة التفاعلية", "تطبيق يأخذ المستخدم في محطات الهجرة النبوية",
-    "محمد أحمد", "leader@example.com", "0500000000", "مطوّر", "طالب", "بريدة", "ذكر", "جامعة القصيم",
-    "سارة علي", "member@example.com", "0550000000", "مصممة", "طالب", "عنيزة", "أنثى", "جامعة القصيم"];
+  const sample = ["hackathon-1", "", "مسار رحلة السيرة النبوية", "رحلة الهجرة التفاعلية", "تطبيق يأخذ المستخدم في محطات الهجرة النبوية",
+    "الصبر والتخطيط", "طلاب المرحلة المتوسطة", "تطبيق", "https://example.com/idea.pdf", "نعم", "نعم", "Flutter، Figma",
+    "محمد أحمد", "leader@example.com", "0500000000", "طالب جامعي", "ذكر", "جامعة القصيم", "علوم الحاسب",
+    "سارة علي", "member@example.com", "0550000000", "طالب جامعي", "أنثى", "جامعة القصيم", "تصميم"];
   const ws = XLSX.utils.aoa_to_sheet([groups, head, sample]);
-  const merges = [{s:{r:0,c:0},e:{r:0,c:4}}, {s:{r:0,c:5},e:{r:0,c:12}}];
-  for(let m = 0; m < IMP_MAX_EXTRA; m++){ const c = 13 + m*8; merges.push({s:{r:0,c},e:{r:0,c:c+7}}); }
+  const P = IMP_PROJECT_COLS.length, M = IMP_MEMBER_COLS.length;
+  const merges = [{s:{r:0,c:0},e:{r:0,c:P-1}}];
+  for(let m = 0; m <= IMP_MAX_EXTRA; m++){ const c = P + m*M; merges.push({s:{r:0,c},e:{r:0,c:c+M-1}}); }
   ws["!merges"] = merges;
-  ws["!cols"] = head.map(() => ({ wch: 18 }));
+  ws["!cols"] = head.map((h, i) => ({ wch: i < P ? (i === 4 ? 40 : 22) : 18 }));
+  const notes = XLSX.utils.aoa_to_sheet([
+    ["تعليمات القالب"],
+    ["• كل صف = فريق واحد: بيانات المشروع ثم قائد الفريق ثم عضو 1 حتى عضو 5 (الحد 6 أشخاص)."],
+    ["• رقم المشروع إلزامي ويُستخدم لتحديث الفريق إن أعيد استيراده."],
+    ["• المسار: «رحلة السيرة النبوية» أو «البصمة الرقمية في السيرة النبوية» (تُقبل صيغة الاستمارة «مسار …»)."],
+    ["• البريد والجوال إلزاميان لكل عضو — الجوال هو ما يفعّل به المشارك حسابه."],
+    ["• اسم الفريق اختياري: إن تُرك فارغًا يُستخدم عنوان المشروع."],
+    ["• يمكن رفع ملف تصدير الاستمارة كما هو بدل هذا القالب، وتُتخطّى أرقام ورقة «المستبعد» إن وُجدت."],
+  ]);
+  notes["!cols"] = [{ wch: 110 }];
   const wb = XLSX.utils.book_new();
   wb.Workbook = { Views: [{ RTL: true }] };
   XLSX.utils.book_append_sheet(wb, ws, "الفرق");
+  XLSX.utils.book_append_sheet(wb, notes, "تعليمات");
   XLSX.writeFile(wb, "قالب_استيراد_فرق_هاكثون_السيرة.xlsx");
 }
 
-// أعمدة العضو الثمانية تتكرر: نقرأها بالإزاحة
-function readMember(row, base, isLeader){
-  const g = i => (row[base + i] ?? "").toString().trim();
-  const name = g(0), email = g(1);
-  if(!name && !email) return null;
-  return { name, email: email.toLowerCase(), phone: g(2), role: g(3), category: g(4),
-           city: g(5), gender: g(6), org: g(7), is_leader: isLeader };
+/* يحدد صف العناوين، ثم يبني لكل عمود: المفتاح ورقم العضو (0 = القائد) */
+function impLayout(rows){
+  const r0 = (rows[0] || []).map(x => (x ?? "").toString().trim());
+  const r1 = (rows[1] || []).map(x => (x ?? "").toString().trim());
+  const grouped = r0.some(x => /قائد|القائد|بيانات/.test(x)) && r1.some(x => /^الاسم/.test(x));
+  const head = grouped ? r1 : r0;
+  const cols = [];
+  if(grouped){
+    let grp = "";
+    head.forEach((h, i) => {
+      if(r0[i]) grp = r0[i];
+      const key = impKey(h);
+      const mm = grp.match(/(?:عضو|العضو)\s*(\d+)/);
+      // «العضو 2» في القالب القديم = أول عضو بعد القائد؛ «عضو 1» في الجديد = أول عضو
+      let member = /قائد|القائد/.test(grp) ? 0 : (mm ? (/العضو/.test(grp) ? Number(mm[1]) - 1 : Number(mm[1])) : -1);
+      cols.push({ i, key, member });
+    });
+  } else {
+    // تصدير الاستمارة: القائد حتى أول «الاسم_n»، ثم كل «الاسم_n» يبدأ عضوًا جديدًا
+    let member = 0;
+    head.forEach((h, i) => {
+      if(/^الاسم_\d+/.test(h)) member++;
+      cols.push({ i, key: impKey(h), member });
+    });
+  }
+  return { cols, dataStart: grouped ? 2 : 1 };
+}
+
+function impExcluded(wb){
+  const set = new Set();
+  wb.SheetNames.filter(n => /مستبعد/.test(n)).forEach(n => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" });
+    const hi = (rows[0] || []).findIndex(h => /رقم (التسجيل|المشروع)/.test(String(h)));
+    if(hi < 0) return;
+    rows.slice(1).forEach(r => { const v = String(r[hi] ?? "").trim(); if(v) set.add(v.toLowerCase()); });
+  });
+  return set;
+}
+
+function impYesNo(v){
+  const s = String(v ?? "").trim();
+  if(/^(نعم|yes|true|1)$/i.test(s)) return true;
+  if(/^(لا|no|false|0)$/i.test(s)) return false;
+  return s || null;
 }
 
 async function parseImportFile(){
@@ -939,38 +1018,66 @@ async function parseImportFile(){
   try{
     const buf = await file.arrayBuffer();
     const wb = XLSX.read(buf, { type: "array" });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    const sheetName = wb.SheetNames.find(n => !/مستبعد|تحليل|تعليمات/.test(n)) || wb.SheetNames[0];
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: "" });
+    const { cols, dataStart } = impLayout(rows);
+    if(!cols.some(c => c.key === "reg_no") || !cols.some(c => c.key === "m:email")){
+      box.innerHTML = impBox("error", "لم أتعرّف على أعمدة الملف — استخدم القالب أو ملف تصدير استمارة التسجيل (يلزم عمود «رقم المشروع» وأعمدة البريد)"); return;
+    }
+    const excluded = impExcluded(wb);
+    const body = rows.slice(dataStart).filter(r => r.some(c => (c ?? "").toString().trim()));
+    if(!body.length){ box.innerHTML = impBox("error", "الملف لا يحوي بيانات فرق — الأعمدة موجودة لكن الصفوف فارغة"); return; }
 
-    // صفّا رأس: المجموعات ثم الأعمدة
-    const body = rows.slice(2).filter(r => r.some(c => (c ?? "").toString().trim()));
-    if(!body.length){ box.innerHTML = impBox("error", "الملف لا يحوي بيانات — تأكد أنه مبني على القالب (صفّا عناوين ثم الفرق)"); return; }
-
-    const teams = [], errors = [];
+    const teams = [], errors = [], skipped = [];
     body.forEach((r, idx) => {
-      const rowNo = idx + 3;
-      const g = i => (r[i] ?? "").toString().trim();
-      const members = [];
-      const leader = readMember(r, 5, true);
-      if(leader) members.push(leader);
-      for(let m = 0; m < IMP_MAX_EXTRA; m++){
-        const mem = readMember(r, 13 + m * 8, false);
-        if(mem) members.push(mem);
-      }
-      const team = { reg_no: g(0), team_name: g(1), track: g(2), project_title: g(3), project_desc: g(4), members };
+      const rowNo = idx + dataStart + 1;
+      const team = { reg_no: "", team_name: "", track: "", project_title: "", project_desc: "", file_url: "", custom: {}, members: [] };
+      const mem = {};
+      cols.forEach(c => {
+        if(!c.key || c.key === "skip") return;
+        const v = (r[c.i] ?? "").toString().trim();
+        if(!v) return;
+        if(c.key.startsWith("m:")){
+          if(c.member < 0) return;
+          (mem[c.member] ||= {})[c.key.slice(2)] = v;
+        } else if(c.key.startsWith("c:")){
+          const k = c.key.slice(2);
+          team.custom[k] = k === "has_prototype" ? impYesNo(v) : v;
+        } else team[c.key] = v;
+      });
+      Object.keys(mem).map(Number).sort((a, b) => a - b).forEach(k => {
+        const m = mem[k];
+        if(!m.name && !m.email) return;
+        team.members.push({ name: m.name || "", email: (m.email || "").toLowerCase(), phone: m.phone || "",
+          category: m.category || "", gender: m.gender || "", org: m.org || "", specialization: m.specialization || "",
+          city: m.city || "", role: m.role || "", is_leader: k === 0 });
+      });
       if(!team.team_name) team.team_name = team.project_title || (team.reg_no ? `فريق ${team.reg_no}` : "");
 
-      if(!team.reg_no) errors.push(`صف ${rowNo}: رقم التسجيل مفقود`);
-      if(!team.team_name) errors.push(`صف ${rowNo}: اسم الفريق مفقود`);
+      if(team.reg_no && excluded.has(team.reg_no.toLowerCase())){ skipped.push(team); return; }
+      if(!team.reg_no) errors.push(`صف ${rowNo}: رقم المشروع مفقود`);
       if(!team.track) errors.push(`صف ${rowNo}: المسار مفقود`);
-      if(!members.length) errors.push(`صف ${rowNo}: لا أعضاء`);
-      if(members.length && !members[0].email) errors.push(`صف ${rowNo}: بريد القائد مفقود`);
-      const noEmail = members.filter(m => !m.email).length;
+      if(!team.members.length) errors.push(`صف ${rowNo}: لا أعضاء`);
+      if(team.members.length && !team.members[0].is_leader) errors.push(`صف ${rowNo}: بيانات قائد الفريق فارغة`);
+      if(team.members.length && team.members[0].is_leader && !team.members[0].email) errors.push(`صف ${rowNo}: بريد القائد مفقود`);
+      if(team.members.length > IMP_MAX_EXTRA + 1) errors.push(`صف ${rowNo}: ${team.members.length} أعضاء — أكثر من الحد (${IMP_MAX_EXTRA + 1})`);
+      const noEmail = team.members.filter(m => !m.email).length;
       if(noEmail) errors.push(`صف ${rowNo}: ${noEmail} عضوًا بلا بريد — سيُتجاهل`);
-      const noPhone = members.filter(m => m.email && !m.phone).length;
+      const noPhone = team.members.filter(m => m.email && !m.phone).length;
       if(noPhone) errors.push(`صف ${rowNo}: ${noPhone} عضوًا بلا جوال — لن يستطيع التفعيل بنفسه`);
       teams.push(team);
     });
+
+    // تكرار: رقم مشروع، أو قائد سجّل أكثر من مرة
+    const seenReg = {}, seenLeader = {};
+    teams.forEach(t => {
+      if(t.reg_no) (seenReg[t.reg_no] ||= []).push(t);
+      const le = t.members[0]?.is_leader ? t.members[0].email : "";
+      if(le) (seenLeader[le] ||= []).push(t.reg_no || t.team_name);
+    });
+    Object.entries(seenReg).filter(([, l]) => l.length > 1).forEach(([k, l]) => errors.push(`رقم المشروع ${k} مكرر ${l.length} مرات — سيبقى آخر صف`));
+    const dupLeaders = Object.entries(seenLeader).filter(([, l]) => l.length > 1);
+    dupLeaders.forEach(([e, l]) => errors.push(`القائد ${e} مسجّل في أكثر من مشروع: ${l.join("، ")} — سيُربط بآخرها`));
 
     importParsed = teams;
     const totalMembers = teams.reduce((a, t) => a + t.members.length, 0);
@@ -981,22 +1088,25 @@ async function parseImportFile(){
       <div class="grid-stats" style="margin-bottom:0">
         ${statCard(teams.length, "فريقًا")}
         ${statCard(totalMembers, "عضوًا")}
-        ${statCard(emails.size, "بريدًا فريدًا")}
+        ${statCard(skipped.length, "مستبعدًا (يُتخطّى)")}
         ${statCard(errors.length, "تنبيهًا", errors.length > 0)}
       </div>
-      ${dupes > 0 ? impBox("error", `${dupes} بريدًا مكررًا — سيُربط المستخدم بآخر فريق يظهر فيه`) : ""}
+      ${dupes > 0 ? impBox("error", `${dupes} بريدًا مكررًا بين الفرق — سيُربط المستخدم بآخر فريق يظهر فيه`) : ""}
+      ${skipped.length ? impBox("info", `تُتخطّى ${skipped.length} تسجيلات مذكورة في ورقة «المستبعد»: ${skipped.slice(0, 12).map(t => esc(t.reg_no)).join("، ")}${skipped.length > 12 ? "…" : ""}`) : ""}
       ${errors.length ? `<div style="max-height:180px;overflow:auto">${impBox("error", errors.map(e => esc(e)).join("<br>"))}</div>` : ""}
       <button class="btn btn-primary" style="margin-top:14px;width:auto" onclick="runImport()">تنفيذ الاستيراد</button>`;
 
     prev.innerHTML = `
       <h3 style="margin:0 0 10px">معاينة</h3>
       <div style="overflow-x:auto"><table><thead><tr>
-        <th>رقم التسجيل</th><th>الفريق</th><th>المشروع</th><th>المسار</th><th>الأعضاء</th><th>القائد</th>
+        <th>رقم المشروع</th><th>المشروع</th><th>المسار</th><th>نوع المشروع</th><th>ملف الفكرة</th><th>الأعضاء</th><th>القائد</th>
       </tr></thead><tbody>
       ${teams.slice(0, 25).map(t => `<tr>
-        <td>${esc(t.reg_no || "—")}</td><td>${esc(t.team_name || "—")}</td>
-        <td>${esc(t.project_title || "—")}</td><td>${esc(t.track || "—")}</td>
-        <td>${t.members.length}</td><td>${esc(t.members[0]?.name || "—")}</td>
+        <td>${esc(t.reg_no || "—")}</td>
+        <td><strong>${esc(t.team_name || "—")}</strong>${t.project_title && t.project_title !== t.team_name ? `<br><span class="hint">${esc(t.project_title)}</span>` : ""}</td>
+        <td>${esc(t.track || "—")}</td><td>${esc(t.custom.project_type || "—")}</td>
+        <td>${t.file_url ? '<span class="badge badge-green">مرفق</span>' : '<span class="badge badge-gray">—</span>'}</td>
+        <td>${t.members.length}</td><td>${esc(t.members.find(m => m.is_leader)?.name || "—")}</td>
       </tr>`).join("")}
       </tbody></table></div>
       ${teams.length > 25 ? `<p class="hint">و${teams.length - 25} فريقًا آخر</p>` : ""}`;

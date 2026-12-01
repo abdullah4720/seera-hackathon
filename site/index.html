@@ -143,13 +143,13 @@
       <a href="#tracks">المسارات</a>
       <a href="#journey">الرحلة</a>
     </nav>
-    <a href="./registration.html" class="btn btn-primary nav-cta">سجّل فريقك</a>
+    <a href="./registration.html" class="btn btn-primary nav-cta" id="nav-cta">سجّل فريقك</a>
   </div>
 </header>
 
 <section class="hero">
   <div class="aurora"><div class="blob blob1"></div><div class="blob blob2"></div></div>
-  <span class="badge-pill" style="position:absolute; top:18px; left:24px; z-index:3"><span class="dot"></span> التسجيل مفتوح الآن</span>
+  <span class="badge-pill" id="reg-badge" style="position:absolute; top:18px; left:24px; z-index:3; visibility:hidden"><span class="dot"></span> <span id="reg-badge-text">التسجيل مفتوح الآن</span></span>
   <div class="hero-inner">
     <h1 style="margin-bottom:8px">هاكثون <em>السيرة النبوية</em></h1>
     <p style="font-size:16px; color:var(--gold); font-weight:600; margin:0 0 20px">اكتشف السيرة بلغة العصر… وصُغ قيمها في مشروع رقمي مبتكر</p>
@@ -191,9 +191,9 @@
   <div class="wrap">
     <div class="cta-panel" data-reveal>
       <div class="aurora"><div class="blob blob1"></div><div class="blob blob2"></div></div>
-      <h2>هل أنت مستعد لإعادة اكتشاف السيرة؟</h2>
-      <p>شارك بفكرتك، كوّن فريقك، وحوّل القيم والمواقف النبوية إلى مشروع رقمي يصنع أثرًا حقيقيًا.</p>
-      <a href="./registration.html" class="btn btn-primary">ابدأ التسجيل</a>
+      <h2 id="cta-title">هل أنت مستعد لإعادة اكتشاف السيرة؟</h2>
+      <p id="cta-text">شارك بفكرتك، كوّن فريقك، وحوّل القيم والمواقف النبوية إلى مشروع رقمي يصنع أثرًا حقيقيًا.</p>
+      <a href="./registration.html" class="btn btn-primary" id="cta-btn">ابدأ التسجيل</a>
     </div>
   </div>
 </section>
@@ -237,10 +237,28 @@ function esc(str){
 const TRACK_ICONS = ["route","fingerprint","book-open","sparkles","target","zap"];   // رحلة السيرة، البصمة الرقمية
 const TRACK_GLOWS = ["var(--gold)","var(--teal)","var(--violet)"];
 
+// حالة التسجيل تُقرأ من المسارات: يكفي مسار واحد مفتوح ليظهر «مفتوح»
+function applyRegistrationState(tracks){
+  const badge = document.getElementById("reg-badge");
+  if(!tracks){ return; }                     // خطأ في التحميل: لا نعرض حالة غير مؤكدة
+  const open = tracks.some(t => t.registration_open);
+  if(!open){
+    document.getElementById("reg-badge-text").textContent = "التسجيل مغلق";
+    badge.querySelector(".dot").style.cssText = "background:#94a3b8;animation:none";
+    const nav = document.getElementById("nav-cta");
+    nav.textContent = "دخول المشاركين";
+    document.getElementById("cta-title").textContent = "اكتمل التسجيل في الهاكثون";
+    document.getElementById("cta-text").textContent = "شكرًا لكل من شارك. إن كنت مسجّلًا ضمن أحد الفرق فادخل إلى حسابك لمتابعة رحلة فريقك.";
+    document.getElementById("cta-btn").textContent = "دخول المشاركين";
+  }
+  badge.style.visibility = "visible";
+}
+
 (async function loadTracks(){
   const grid = document.getElementById("tracks-grid");
   const { data, error } = await sb.from("tracks").select("*").eq("is_active", true).order("display_order");
 
+  applyRegistrationState(data);
   if(error || !data || !data.length){
     grid.innerHTML = `<p style="text-align:center; color:var(--muted); grid-column:1/-1; font-size:13.5px">لا توجد مسارات معلَنة حاليًا — تابعونا قريبًا</p>`;
     return;

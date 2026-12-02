@@ -8978,7 +8978,7 @@ async function renderParticipants(){
     <div class="card"><div id="participants-table">${skeletonRows(4)}</div></div>`;
 
   const { data: profiles, error } = await sb.from("profiles")
-    .select("id, full_name, email, phone, organization, category, city, age_range, gender, project_role, created_at, activation_status, reset_requested_at, user_roles!user_roles_user_id_fkey(roles(name_ar)), team_members(is_leader, teams(team_name, team_code, tracks(name_ar)))")
+    .select("id, full_name, email, phone, organization, category, city, age_range, gender, project_role, current_position, specialization, created_at, activation_status, reset_requested_at, user_roles!user_roles_user_id_fkey(roles(name_ar)), team_members(is_leader, teams(team_name, team_code, tracks(name_ar)))")
     .order("created_at", {ascending:false});
 
   const box = document.getElementById("participants-table");
@@ -9245,7 +9245,7 @@ function exportParticipantsExcel(){
     const membership = (p.team_members||[])[0];
     return {
       "الاسم": p.full_name, "البريد": p.email, "الجوال": p.phone || "",
-      "الفئة": p.category || "", "الجهة": p.organization || "", "المدينة": p.city || "",
+      "الفئة": p.category || "", "الجهة": p.organization || "", "المسمى الوظيفي": p.current_position || "", "التخصص": p.specialization || "", "المدينة": p.city || "",
       "الفئة العمرية": p.age_range || "", "الجنس": p.gender || "", "دور المشروع": p.project_role || "",
       "الأدوار": (p.user_roles||[]).map(r=>r.roles?.name_ar).join("، "),
       "الفريق": membership?.teams?.team_name || "", "رمز الفريق": membership?.teams?.team_code || "", "المسار": membership?.teams?.tracks?.name_ar || "",

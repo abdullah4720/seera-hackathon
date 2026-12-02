@@ -348,6 +348,7 @@
   .btn-link{background:none;border:none;color:var(--gold);cursor:pointer;font-family:inherit;font-size:12.5px;padding:2px 4px}
   .section-title{font-size:15px;font-weight:700;margin:18px 0 10px}
   
+.pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="config.js"></script>
@@ -8958,7 +8959,21 @@ async function renderParticipants(){
     </div>
     <div class="card" style="margin-bottom:16px">
       <p class="hint" style="margin-bottom:10px">صيغة ملف الاستيراد المتوقعة (بأول صف عناوين الأعمدة): <code>الاسم</code>, <code>البريد</code>, <code>الجوال</code>, <code>الجهة</code>, <code>المسار</code></p>
-      <div class="field" style="margin:0"><label>بحث بالاسم أو البريد أو الجهة</label><input id="participants-search" placeholder="اكتب للبحث..." oninput="filterParticipantsView()"></div>
+      <div class="field" style="margin:0 0 12px"><label>بحث بالاسم أو البريد أو الجوال أو الجهة أو الفريق</label><input id="participants-search" placeholder="اكتب للبحث..." oninput="filterParticipantsView()"></div>
+      <div class="pf-grid">
+        <div class="field" style="margin:0"><label>الدور</label><select id="pf-role" onchange="filterParticipantsView()"><option value="">الكل</option></select></div>
+        <div class="field" style="margin:0"><label>الفريق</label><select id="pf-team" onchange="filterParticipantsView()">
+          <option value="">الكل</option><option value="with">ضمن فريق</option><option value="leader">قادة الفرق</option><option value="without">بدون فريق</option></select></div>
+        <div class="field" style="margin:0"><label>المسار</label><select id="pf-track" onchange="filterParticipantsView()"><option value="">الكل</option></select></div>
+        <div class="field" style="margin:0"><label>حالة الحساب</label><select id="pf-status" onchange="filterParticipantsView()">
+          <option value="">الكل</option><option value="active">مفعّل</option><option value="pending">بانتظار التفعيل</option><option value="reset_requested">نافذة إعادة تعيين مفتوحة</option><option value="imported">مستورد — لم يسجّل بعد</option></select></div>
+        <div class="field" style="margin:0"><label>الفئة</label><select id="pf-category" onchange="filterParticipantsView()"><option value="">الكل</option></select></div>
+        <div class="field" style="margin:0"><label>الجهة</label><select id="pf-org" onchange="filterParticipantsView()"><option value="">الكل</option></select></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap">
+        <span id="pf-count" class="hint" style="margin:0"></span>
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="resetParticipantFilters()">مسح الفلاتر</button>
+      </div>
     </div>
     <div class="card"><div id="participants-table">${skeletonRows(4)}</div></div>`;
 
@@ -8981,7 +8996,50 @@ async function renderParticipants(){
       user_roles: [], team_members: [], _imported: true, _track: r.track_name
     }))
   ];
+  fillParticipantFilterOptions();
   filterParticipantsView();
+}
+/* ---- فلاتر المشاركين: تُبنى خياراتها من البيانات المحمّلة ---- */
+function pTrack(p){ return ((p.team_members||[])[0]?.teams?.tracks?.name_ar) || p._track || ""; }
+function pStatus(p){ return p._imported ? "imported" : (p.activation_status === "pending" || p.activation_status === "reset_requested" ? p.activation_status : "active"); }
+function fillParticipantFilterOptions(){
+  const uniq = arr => [...new Set(arr.filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar"));
+  const fill = (id, values) => {
+    const sel = document.getElementById(id); if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">الكل</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    if(values.includes(cur)) sel.value = cur;
+  };
+  fill("pf-role", uniq(allParticipantsCache.flatMap(p => (p.user_roles||[]).map(r => r.roles?.name_ar))));
+  fill("pf-track", uniq(allParticipantsCache.map(pTrack)));
+  fill("pf-category", uniq(allParticipantsCache.map(p => p.category)));
+  fill("pf-org", uniq(allParticipantsCache.map(p => (p.organization||"").trim())));
+}
+function resetParticipantFilters(){
+  ["participants-search","pf-role","pf-team","pf-track","pf-status","pf-category","pf-org"].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = "";
+  });
+  filterParticipantsView();
+}
+function getFilteredParticipants(){
+  const v = id => (document.getElementById(id)?.value || "");
+  const term = v("participants-search").trim().toLowerCase();
+  const role = v("pf-role"), team = v("pf-team"), track = v("pf-track"),
+        status = v("pf-status"), category = v("pf-category"), org = v("pf-org");
+  return allParticipantsCache.filter(p => {
+    const m = (p.team_members||[])[0];
+    if(term && ![p.full_name, p.email, p.phone, p.organization, m?.teams?.team_name, m?.teams?.team_code]
+        .some(x => (x||"").toString().toLowerCase().includes(term))) return false;
+    if(role && !(p.user_roles||[]).some(r => r.roles?.name_ar === role)) return false;
+    if(team === "with" && !m) return false;
+    if(team === "without" && m) return false;
+    if(team === "leader" && !m?.is_leader) return false;
+    if(track && pTrack(p) !== track) return false;
+    if(status && pStatus(p) !== status) return false;
+    if(category && p.category !== category) return false;
+    if(org && (p.organization||"").trim() !== org) return false;
+    return true;
+  });
 }
 async function handleRosterImport(event){
   const file = event.target.files[0];
@@ -9021,13 +9079,9 @@ async function handleRosterImport(event){
   event.target.value = "";
 }
 function filterParticipantsView(){
-  const term = (document.getElementById("participants-search")?.value || "").trim().toLowerCase();
-  const filtered = allParticipantsCache.filter(p =>
-    !term ||
-    (p.full_name||"").toLowerCase().includes(term) ||
-    (p.email||"").toLowerCase().includes(term) ||
-    (p.organization||"").toLowerCase().includes(term)
-  );
+  const filtered = getFilteredParticipants();
+  const cnt = document.getElementById("pf-count");
+  if(cnt) cnt.textContent = `يظهر ${filtered.length} من ${allParticipantsCache.length}`;
   renderParticipantsTable(filtered);
 }
 function renderParticipantsTable(data){
@@ -9186,10 +9240,7 @@ async function safeRemoveParticipant(userId, userName){
 }
 
 function exportParticipantsExcel(){
-  const term = (document.getElementById("participants-search")?.value || "").trim().toLowerCase();
-  const filtered = allParticipantsCache.filter(p =>
-    !term || (p.full_name||"").toLowerCase().includes(term) || (p.email||"").toLowerCase().includes(term) || (p.organization||"").toLowerCase().includes(term)
-  );
+  const filtered = getFilteredParticipants();
   const rows = filtered.map(p => {
     const membership = (p.team_members||[])[0];
     return {

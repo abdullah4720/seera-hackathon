@@ -534,7 +534,7 @@ async function submitApplication(){
 
     const { data, error } = await sb.auth.signUp({
       email, password: pass,
-      options: { data: { full_name: name, phone, organization: org } }
+      options: { data: { full_name: name, phone, organization: org, signup_role: "mentor" } }
     });
     if(error){
       gateAlert(error.message.includes("already")

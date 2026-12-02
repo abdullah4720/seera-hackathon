@@ -121,7 +121,7 @@ async function handleApply(){
       const password = document.getElementById("f-password").value;
       if(!full_name || !email || !password || !phone){ showAlert("الاسم والبريد والجوال وكلمة المرور مطلوبة"); return; }
       if(password.length < 6){ showAlert("كلمة المرور يجب ألا تقل عن 6 أحرف"); return; }
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name, phone, organization } } });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name, phone, organization, signup_role: "facilitator" } } });
       if(error){ showAlert(error.message.includes("already") ? "هذا البريد مسجّل مسبقًا، استخدم تبويب (لدي حساب مسبقًا)" : "تعذّر إنشاء الحساب"); return; }
       if(!data.session){ showAlert("تحقق من بريدك لتأكيد الحساب ثم عد لهذه الصفحة واستخدم (لدي حساب مسبقًا)", "success"); return; }
     } else {

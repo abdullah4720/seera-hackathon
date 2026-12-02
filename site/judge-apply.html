@@ -141,7 +141,7 @@ async function handleApply(){
     if(!full_name || !email || !password){ showAlert("الاسم والبريد وكلمة المرور مطلوبة"); return; }
     if(password.length < 6){ showAlert("كلمة المرور يجب ألا تقل عن 6 أحرف"); return; }
 
-    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name, phone, organization } } });
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name, phone, organization, signup_role: "judge" } } });
     if(error){ showAlert(error.message.includes("already") ? "هذا البريد مسجّل مسبقًا، استخدم تبويب (لدي حساب مسبقًا)" : error.message); return; }
     if(!data.session){ showAlert("تحقق من بريدك لتأكيد الحساب ثم عد لهذه الصفحة واستخدم (لدي حساب مسبقًا)", "success"); return; }
     userId = data.user.id;

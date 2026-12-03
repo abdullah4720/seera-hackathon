@@ -55,8 +55,8 @@ begin
   where registration_no = nullif(btrim(p_team->>'reg_no'), '') limit 1;
 
   if v_team_id is null then
-    insert into public.teams (team_name, track_id, status, registration_no)
-    values (v_name, v_track_id, 'confirmed', nullif(btrim(p_team->>'reg_no'), ''))
+    insert into public.teams (team_name, track_id, status, registration_no, team_code)
+    values (v_name, v_track_id, 'confirmed', nullif(btrim(p_team->>'reg_no'), ''), nullif(btrim(p_team->>'reg_no'), ''))
     returning id into v_team_id;
   else
     update public.teams set team_name = v_name, track_id = v_track_id, status = 'confirmed'

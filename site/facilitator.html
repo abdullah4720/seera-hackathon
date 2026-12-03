@@ -396,7 +396,7 @@ async function renderTeamsView(){
   box.innerHTML = mainModeSwitcherHtml() + `
     <div class="card" style="padding:14px 16px;margin-bottom:14px">
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <input id="teams-search" placeholder="بحث باسم الفريق أو العضو..." style="flex:1;min-width:180px" oninput="drawTeamsView()">
+        <input id="teams-search" placeholder="بحث باسم الفريق أو رمزه أو العضو..." style="flex:1;min-width:180px" oninput="drawTeamsView()">
         <select id="teams-track-filter" style="max-width:220px" onchange="teamsViewTrack=this.value;renderTeamsView()"><option value="">كل المسارات</option></select>
       </div>
     </div>
@@ -439,6 +439,7 @@ function drawTeamsView(){
   const term = (document.getElementById("teams-search")?.value || "").trim().toLowerCase();
   const list = teamsViewData.teams.filter(g => !term
     || (g.team.team_name||"").toLowerCase().includes(term)
+    || (g.team.team_code||"").toLowerCase().includes(term)
     || g.members.some(m => (m.profiles.full_name||"").toLowerCase().includes(term)));
   if(!list.length){ box.innerHTML = `<div class="card"><div class="empty-state">لا توجد فرق مؤكَّدة مطابقة</div></div>`; return; }
   const P = teamsViewData.presentToday;
@@ -526,7 +527,7 @@ async function renderAttendanceMatrix(){
   box.innerHTML = mainModeSwitcherHtml() + `
     <div class="card" style="padding:14px 16px;margin-bottom:14px">
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <input id="matrix-search" placeholder="بحث بالاسم أو الفريق..." style="flex:1;min-width:180px" oninput="renderMatrixTable()">
+        <input id="matrix-search" placeholder="بحث بالاسم أو الفريق أو رمزه..." style="flex:1;min-width:180px" oninput="renderMatrixTable()">
         <select id="matrix-track-filter" style="max-width:220px" onchange="loadAttendanceMatrix()"><option value="">كل المسارات</option></select>
       </div>
     </div>
@@ -573,7 +574,7 @@ function renderMatrixTable(){
 
   const term = (document.getElementById("matrix-search")?.value || "").trim().toLowerCase();
   const filtered = !term ? matrixParticipants : matrixParticipants.filter(m =>
-    (m.profiles?.full_name||"").toLowerCase().includes(term) || (m.teams?.team_name||"").toLowerCase().includes(term)
+    (m.profiles?.full_name||"").toLowerCase().includes(term) || teamMatches(m.teams, term)
   );
 
   container.innerHTML = `<table style="min-width:${560 + matrixSessions.length*60}px">
@@ -589,7 +590,7 @@ function renderMatrixTable(){
         <tr>
           <td style="color:var(--muted)">${idx+1}</td>
           <td><strong>${esc(m.profiles?.full_name||"—")}</strong>${m.is_leader ? ' <span style="color:var(--gold);font-size:11px">قائد</span>' : ''}</td>
-          <td style="font-size:12px;color:var(--muted)">${esc(m.teams?.team_name||"—")}</td>
+          <td style="font-size:12px;color:var(--muted)"><code style="font-size:10.5px;color:var(--gold)">${esc(m.teams?.team_code||"")}</code> ${esc(m.teams?.team_name||"—")}</td>
           <td style="font-size:12px;color:var(--muted)">${esc(m.teams?.tracks?.name_ar||"—")}</td>
           ${matrixSessions.map(s => {
             const key = `${s.id}|${m.user_id}`;
@@ -669,29 +670,76 @@ async function loadManualAttendance(sessionId, trackId){
 function renderManualAttendanceBody(){
   const box = document.getElementById("sub-tab-body");
   box.innerHTML = `<div class="card">
-    <div class="field"><input id="prep-search" placeholder="بحث بالاسم أو الفريق..." oninput="filterManualAttendance()"></div>
+    <div class="field"><input id="prep-search" placeholder="بحث بالاسم أو الفريق أو رمز الفريق (مثل S2-06)..." oninput="filterManualAttendance()"></div>
     <div id="manual-attendance-table"></div>
   </div>`;
   filterManualAttendance();
 }
+/* تجميع المشاركين حسب الفريق مع الحفاظ على ترتيب الرمز القادم من الخادم */
+function groupByTeam(list){
+  const groups = [], idx = {};
+  list.forEach(m => {
+    const k = m.teams?.id || "—";
+    if(!(k in idx)){ idx[k] = groups.length; groups.push({ team: m.teams || {}, members: [] }); }
+    groups[idx[k]].members.push(m);
+  });
+  return groups;
+}
+/* مطابقة البحث: لو طابق الفريق (اسمه أو رمزه) يظهر الفريق كاملًا، وإلا الأعضاء المطابقون فقط */
+function teamMatches(team, term){
+  return (team?.team_name||"").toLowerCase().includes(term) || (team?.team_code||"").toLowerCase().includes(term);
+}
 function filterManualAttendance(){
   const term = (document.getElementById("prep-search")?.value || "").trim().toLowerCase();
-  const filtered = !term ? prepParticipantsCache : prepParticipantsCache.filter(m =>
-    (m.profiles?.full_name||"").toLowerCase().includes(term) || (m.teams?.team_name||"").toLowerCase().includes(term)
-  );
   const box = document.getElementById("manual-attendance-table");
   if(!box) return;
-  if(!filtered.length){ box.innerHTML = `<div class="empty-state">لا يوجد مشاركون مؤهّلون</div>`; return; }
-  box.innerHTML = `<table><thead><tr><th>الاسم</th><th>الفريق</th><th>الحضور</th></tr></thead><tbody>
-    ${filtered.map(m => {
-      const present = prepPresentIds.has(m.user_id);
-      return `<tr>
-        <td>${esc(m.profiles?.full_name||"—")}</td>
-        <td>${esc(m.teams?.team_name||"")} <code style="font-size:10px;color:var(--gold)">${esc(m.teams?.team_code||"")}</code></td>
-        <td><button class="btn btn-sm ${present?'btn-primary':'btn-outline'}" onclick="toggleManualAttendance('${m.user_id}', ${present})">${present?'✓ حاضر':'تسجيل حضور'}</button></td>
-      </tr>`;
+  const groups = groupByTeam(prepParticipantsCache).map(g => {
+    if(!term || teamMatches(g.team, term)) return g;
+    return { team: g.team, members: g.members.filter(m => (m.profiles?.full_name||"").toLowerCase().includes(term)) };
+  }).filter(g => g.members.length);
+  if(!groups.length){ box.innerHTML = `<div class="empty-state">لا يوجد مشاركون مؤهّلون</div>`; return; }
+  const total = prepParticipantsCache.length;
+  const presentAll = prepParticipantsCache.filter(m => prepPresentIds.has(m.user_id)).length;
+  box.innerHTML = `<p class="hint" style="margin:0 0 10px"><bdi>${groups.length}</bdi> فريق · حاضر <bdi>${presentAll}</bdi> من <bdi>${total}</bdi></p>
+  <table><thead><tr><th>الاسم</th><th>الحضور</th></tr></thead><tbody>
+    ${groups.map(g => {
+      const here = g.members.filter(m => prepPresentIds.has(m.user_id)).length;
+      const full = here === g.members.length;
+      return `<tr class="team-head" style="background:#F6F7F9">
+        <td style="padding-top:12px;padding-bottom:10px">
+          <code style="font-size:12px;font-weight:700;color:var(--gold);margin-inline-end:6px">${esc(g.team.team_code||"")}</code>
+          <strong>${esc(g.team.team_name||"—")}</strong>
+          <span class="hint" style="margin-inline-start:6px"><bdi>${here}</bdi> / <bdi>${g.members.length}</bdi> حاضر</span>
+        </td>
+        <td>${full
+          ? `<span class="badge badge-green">الفريق حاضر</span>`
+          : `<button class="btn btn-sm btn-primary" style="width:auto" onclick="markTeamPresent('${g.team.id}', this)">تحضير الفريق كاملًا</button>`}</td>
+      </tr>` + g.members.map(m => {
+        const present = prepPresentIds.has(m.user_id);
+        return `<tr>
+          <td style="padding-inline-start:22px">${esc(m.profiles?.full_name||"—")}${m.is_leader ? ' <span style="color:var(--gold);font-size:11px">★ قائد</span>' : ''}</td>
+          <td><button class="btn btn-sm ${present?'btn-primary':'btn-outline'}" onclick="toggleManualAttendance('${m.user_id}', ${present})">${present?'✓ حاضر':'تسجيل حضور'}</button></td>
+        </tr>`;
+      }).join("");
     }).join("")}
     </tbody></table>`;
+}
+/* تحضير كل أعضاء الفريق الغائبين بضغطة واحدة */
+async function markTeamPresent(teamId, btn){
+  const absent = prepParticipantsCache.filter(m => m.teams?.id === teamId && !prepPresentIds.has(m.user_id));
+  if(!absent.length){ filterManualAttendance(); return; }
+  if(btn){ btn.disabled = true; btn.textContent = "جارٍ التحضير..."; }
+  const { error } = await sb.from("prep_attendance").insert(absent.map(m => ({ session_id: currentSessionId, user_id: m.user_id })));
+  if(error){
+    // احتياط: لو فشل الإدخال الجماعي (مثل تسجيل مسبق متزامن) نحضّر واحدًا واحدًا
+    for(const m of absent){
+      const { error: e1 } = await sb.from("prep_attendance").insert({ session_id: currentSessionId, user_id: m.user_id });
+      if(!e1 || /duplicate|unique/i.test(e1.message||"")) prepPresentIds.add(m.user_id);
+    }
+  } else {
+    absent.forEach(m => prepPresentIds.add(m.user_id));
+  }
+  filterManualAttendance();
 }
 async function toggleManualAttendance(userId, isPresent){
   if(isPresent){
@@ -764,6 +812,6 @@ function renderScanLog(){
   box.innerHTML = scanLog.slice(0,15).map(l => `<div class="log-item"><span>${esc(l.name)}${l.already?' (مسبق)':''}</span><span style="color:var(--muted)">${l.time}</span></div>`).join("");
 }
 </script>
-<div style="position:fixed;bottom:6px;left:8px;font-size:9.5px;color:#94a3b8;opacity:.5;font-family:monospace;z-index:9999;pointer-events:none">build: seera-r1</div>
+<div style="position:fixed;bottom:6px;left:8px;font-size:9.5px;color:#94a3b8;opacity:.5;font-family:monospace;z-index:9999;pointer-events:none">build: seera-r2</div>
 </body>
 </html>

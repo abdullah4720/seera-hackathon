@@ -296,6 +296,7 @@
   .jd-detail strong{font-weight:600; text-align:left; white-space:pre-line;}
   #jd-search{padding:9px 14px; border:1px solid var(--border); border-radius:20px; font-family:inherit; font-size:13px; background:var(--card); color:var(--ink);}
   #jd-search:focus{outline:none; border-color:var(--gold);}
+  .tcode{display:inline-block;background:var(--gold);color:#28323C;font-weight:700;font-size:12.5px;letter-spacing:.4px;padding:2px 10px;border-radius:7px;line-height:1.55;direction:ltr;unicode-bidi:isolate;vertical-align:middle;font-family:inherit}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -869,8 +870,7 @@ function projectRowHtml(p, mine){
   return `<div class="card jd-row" onclick='openProject(${jsArg(p.team_id)})'>
     ${p.judging_order ? `<span class="jd-order"><bdi>${p.judging_order}</bdi></span>` : ""}
     <div style="flex:1;min-width:0">
-      <div style="font-size:14.5px;font-weight:700">${esc(p.team_name || "—")}
-        ${p.team_code ? `<code class="jd-code">${esc(p.team_code)}</code>` : ""}</div>
+      <div style="font-size:14.5px;font-weight:700">${p.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(p.team_code)}</span>` : ""}${esc(p.team_name || "—")}</div>
       <div class="hint" style="margin-top:2px">${esc(p.project_title || "لم يقدّم الفريق فكرته بعد")}${p.track_name ? ` · ${esc(p.track_name)}` : ""}</div>
     </div>
     ${p.withdrawn ? '<span class="badge badge-red">معتذر</span>' : ""}
@@ -897,8 +897,7 @@ function openProject(teamId){
     <div class="card" style="margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
         <div>
-          <div style="font-size:17px;font-weight:800">${esc(p.team_name || "—")}
-            ${p.team_code ? `<code class="jd-code">${esc(p.team_code)}</code>` : ""}</div>
+          <div style="font-size:17px;font-weight:800">${p.team_code ? `<span class="tcode" style="font-size:14px;margin-inline-end:8px">${esc(p.team_code)}</span>` : ""}${esc(p.team_name || "—")}</div>
           <div class="hint" style="margin-top:4px">${esc(p.track_name || "—")}${p.committee_name ? ` · ${esc(p.committee_name)}` : ""}${p.judging_order ? ` · ترتيب العرض <bdi>${p.judging_order}</bdi>` : ""}</div>
         </div>
         ${p.is_assigned ? statusBadge(evalStatus(p)) : '<span class="badge badge-gray">للاطلاع فقط</span>'}

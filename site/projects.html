@@ -86,6 +86,7 @@
 
   .new-flash{animation:flash 1.6s ease-out;}
   @keyframes flash{0%{background:#e6f7f3;} 100%{background:var(--card);}}
+  .tcode{display:inline-block;background:var(--gold);color:#28323C;font-weight:700;font-size:12.5px;letter-spacing:.4px;padding:2px 10px;border-radius:7px;line-height:1.55;direction:ltr;unicode-bidi:isolate;vertical-align:middle;font-family:inherit}
 </style>
 <script src="config.js"></script>
 </head>
@@ -257,7 +258,7 @@ function renderProjectsList(highlightId){
         <div class="avatar-circle" style="background:${color}">${esc(initials(p.teams?.team_name))}</div>
         <div style="flex:1; min-width:0;">
           <h3>${esc(p.title)}</h3>
-          <div class="meta">${esc(p.teams?.team_name||"")} <code style="font-size:10.5px;color:var(--gold)">${esc(p.teams?.team_code||"")}</code> · ${esc(p.teams?.tracks?.name_ar||"")}</div>
+          <div class="meta">${p.teams?.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(p.teams.team_code)}</span>` : ""}${esc(p.teams?.team_name||"")} · ${esc(p.teams?.tracks?.name_ar||"")}</div>
         </div>
         <span class="badge">إصدار ${p.version}</span>
         <span class="chevron">˅</span>

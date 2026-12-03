@@ -224,6 +224,28 @@
   .home-card-label{font-size:13.5px; font-weight:700; color:var(--ink); margin-bottom:4px;}
   .home-card-stat{font-size:11.5px; color:var(--muted);}
 
+  /* ---------------- بطاقة رقم المشروع ---------------- */
+  .tc-card{
+    background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px 18px; margin-bottom:14px;
+    position:relative; overflow:hidden; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+  }
+  .tc-card::before{content:""; position:absolute; top:0; right:0; left:0; height:3px; background:var(--gold);}
+  .tc-code{text-align:center; padding-inline-end:14px; border-inline-end:1px solid var(--border);}
+  .tc-code small{display:block; font-size:11px; color:var(--muted); font-weight:600;}
+  .tc-code b{display:block; font-size:28px; font-weight:700; color:var(--navy); letter-spacing:1px; line-height:1.2;}
+  .tc-team{min-width:0;}
+  .tc-team strong{display:block; font-size:14px; color:var(--ink);}
+  .tc-team span{display:block; font-size:12px; color:var(--muted); margin-top:2px;}
+  .tc-stats{margin-inline-start:auto; display:flex; align-items:center;}
+  .tc-stat{text-align:center; padding:0 16px;}
+  .tc-stat b{display:block; font-size:16px; font-weight:700; color:var(--ink);}
+  .tc-stat small{display:block; font-size:11.5px; color:var(--muted); margin-top:1px;}
+  .tc-sep{width:1px; height:34px; background:var(--border);}
+  @media (max-width:640px){
+    .tc-stats{width:100%; margin:4px 0 0; padding-top:10px; border-top:1px solid var(--border); justify-content:space-around;}
+    .tc-stat{padding:0 6px;}
+  }
+
   /* ---------------- زر الرجوع وعنوان القسم ---------------- */
   .back-to-home{
     display:inline-flex; align-items:center; gap:6px; background:none; border:none; color:var(--muted);
@@ -1145,13 +1167,34 @@ const DASH_SECTIONS = {
   ]},
 };
 
+/* بطاقة رقم المشروع: الرقم + اسم الفريق والمسار + (أعضاء، حالة، لجنة التحكيم) */
+const TEAM_STATUS_AR = { pending:["قيد المراجعة","var(--muted)"], confirmed:["مؤكد","#0F7B6C"], disqualified:["مستبعد","var(--danger)"], withdrawn:["منسحب","var(--muted)"] };
+function teamCodeCardHtml(team, membersCount, jc){
+  if(!team) return "";
+  const [st, stColor] = TEAM_STATUS_AR[team.status] || ["—","var(--muted)"];
+  const stat = (v, l) => `<div class="tc-stat"><b>${v}</b><small>${l}</small></div>`;
+  return `<div class="tc-card">
+    <div class="tc-code"><small>رقم المشروع</small><b><bdi>${esc(team.team_code || "—")}</bdi></b></div>
+    <div class="tc-team"><strong>${esc(team.team_name || "")}</strong><span>${esc(team.tracks?.name_ar || "")}</span></div>
+    <div class="tc-stats">
+      ${stat(membersCount ?? "—", "أعضاء الفريق")}<div class="tc-sep"></div>
+      ${stat(`<span style="color:${stColor}">${st}</span>`, "حالة الفريق")}<div class="tc-sep"></div>
+      ${stat(jc?.اللجنة ? esc(jc.اللجنة) : `<span style="color:var(--muted);font-size:13px">لم تُحدَّد بعد</span>`, "لجنة التحكيم")}
+    </div>
+  </div>`;
+}
+
 async function renderDashHome(membership){
   const box = document.getElementById("dash-body");
   const team = membership?.teams;
 
-  const jcInfo = await fetchMyCommittee(membership?.team_id);
+  const [jcInfo, membersRes] = await Promise.all([
+    fetchMyCommittee(membership?.team_id),
+    team ? sb.from("team_members").select("id",{count:"exact",head:true}).eq("team_id", team.id) : Promise.resolve({ count: null }),
+  ]);
 
   box.innerHTML = `
+    ${teamCodeCardHtml(team, membersRes?.count, jcInfo)}
     ${jcInfo?.اللجنة ? `<div class="card" style="padding:13px 16px;margin-bottom:14px">
       ${jcLineHtml(jcInfo)}</div>` : ""}
     <div class="home-grid">
@@ -2709,13 +2752,14 @@ async function renderTeamView(membership){
   };
   const [statusText, statusClass] = statusLabels[team.status] || ["—","status-pending"];
 
+  const jcTeam = await fetchMyCommittee(team.id);
   content.innerHTML = `
+    ${teamCodeCardHtml(team, members?.length, jcTeam)}
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
         <div style="flex:1">
           <div id="team-name-display" style="display:flex;align-items:center;gap:8px">
             <h2 style="margin-bottom:2px">${esc(team.team_name)}</h2>
-            <code style="font-size:12px;color:var(--gold);background:#fbf3e2;padding:3px 10px;border-radius:8px;font-weight:700">${esc(team.team_code||"")}</code>
             ${membership.is_leader ? `<button class="btn-link" style="font-size:12px" onclick="toggleTeamNameEdit(true)">تعديل</button>` : ""}
           </div>
           <div id="team-name-edit" style="display:none;gap:8px;align-items:center;margin-bottom:8px">
@@ -2724,7 +2768,6 @@ async function renderTeamView(membership){
             <button class="btn-link" style="font-size:12px;color:var(--muted)" onclick="toggleTeamNameEdit(false)">إلغاء</button>
           </div>
           <p class="sub" style="margin:0">${esc(team.tracks?.name_ar || "")}</p>
-          <p class="hint" style="margin-top:2px">رمز فريقكم — استخدموه بالتواصل مع الإدارة والمرشدين والمحكّمين</p>
         </div>
         <span class="status-badge ${statusClass}">${statusText}</span>
       </div>
@@ -2941,6 +2984,6 @@ async function saveSubmission(teamId, currentVersion){
   setTimeout(()=> renderDashboard(), 900);
 }
 </script>
-<div style="position:fixed;bottom:6px;left:8px;font-size:9.5px;color:#94a3b8;opacity:.55;font-family:monospace;z-index:9999;pointer-events:none">build: seera-r1</div>
+<div style="position:fixed;bottom:6px;left:8px;font-size:9.5px;color:#94a3b8;opacity:.55;font-family:monospace;z-index:9999;pointer-events:none">build: seera-r4</div>
 </body>
 </html>

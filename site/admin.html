@@ -349,6 +349,7 @@
   .section-title{font-size:15px;font-weight:700;margin:18px 0 10px}
   
 .pf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  .tcode{display:inline-block;background:var(--gold);color:#28323C;font-weight:700;font-size:12.5px;letter-spacing:.4px;padding:2px 10px;border-radius:7px;line-height:1.55;direction:ltr;unicode-bidi:isolate;vertical-align:middle;font-family:inherit}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="config.js"></script>
@@ -2745,8 +2746,8 @@ function renderTeamsTable(data){
       <div style="padding:18px 22px; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px; border-bottom:1px solid var(--border-light)">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+            ${t.team_code ? `<span class="tcode">${esc(t.team_code)}</span>` : ""}
             <strong style="font-size:15.5px; color:var(--navy)">${esc(t.team_name)}</strong>
-            <code style="font-size:10.5px; color:var(--gold); background:#fbf3e2; padding:2px 9px; border-radius:6px">${esc(t.team_code||"")}</code>
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
           <div style="font-size:12px; color:var(--muted); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap">
@@ -3319,8 +3320,8 @@ function renderMentorshipTeamsTable(teams){
           <div class="avatar-circle" style="background:${color}">${esc(initials(t.team_name))}</div>
           <div style="flex:1; min-width:0">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+              ${t.team_code ? `<span class="tcode">${esc(t.team_code)}</span>` : ""}
               <strong style="font-size:14.5px">${esc(t.team_name)}</strong>
-              <code style="font-size:10px;color:var(--gold);background:#fbf3e2;padding:1px 7px;border-radius:6px">${esc(t.team_code||"")}</code>
             </div>
             <div style="color:var(--muted);font-size:12px;margin-top:2px">${esc(t.tracks?.name_ar||"")}</div>
           </div>
@@ -4396,7 +4397,7 @@ function renderPrepAttendanceTable(members){
       return `<tr>
         <td>${esc(m.profiles?.full_name||"—")}</td>
         <td style="color:var(--muted);font-size:12.5px">${esc(m.profiles?.email||"")}</td>
-        <td>${esc(m.teams?.team_name||"")} <code style="font-size:10px;color:var(--gold)">${esc(m.teams?.team_code||"")}</code></td>
+        <td>${m.teams?.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(m.teams.team_code)}</span>` : ""}${esc(m.teams?.team_name||"")}</td>
         <td>
           <button class="btn btn-sm ${isPresent ? 'btn-primary' : 'btn-outline'}" style="width:auto;padding:6px 16px" onclick="togglePrepAttendance('${m.user_id}', ${isPresent})">${isPresent ? "✓ حاضر" : "تسجيل حضور"}</button>
         </td>
@@ -4800,8 +4801,8 @@ async function renderCommittees(){
                     ${sorted.map(t => `<span class="ct-item ${t.withdrawn ? "ct-withdrawn" : ""}" draggable="${t.withdrawn ? "false" : "true"}"
                         ondragstart='comDragStart(event, ${jsArg(t.team_id)}, ${jsArg(t.round_id)}, ${jsArg(c.id)})' title="${t.withdrawn ? "معتذر عن التحكيم" : "اسحب لنقل المشروع"}">
                       ${t?.order ? `<b class="ct-ord">${t.order}</b>` : ""}
+                      ${t?.team_code ? `<span class="tcode">${esc(t.team_code)}</span>` : ""}
                       ${esc(t?.team_name || "—")}
-                      ${t?.team_code ? `<code>${esc(t.team_code)}</code>` : ""}
                       ${t.withdrawn
                         ? `<span class="badge badge-red" style="font-size:9.5px">معتذر</span>`
                         : `<button type="button" class="ct-x" title="اعتذار المشروع عن التحكيم" onclick='withdrawTeam(${jsArg(t.team_id)}, ${jsArg(t.round_id)}, ${jsArg(t.team_name || "")})'>✕</button>`}
@@ -4986,8 +4987,7 @@ function showOrphanAssignments(){
     </p>
     <div class="judge-picker">
       ${list.map(t => `<div class="jp-item">
-        <span>${esc(t?.team_name || "—")}
-          ${t?.team_code ? `<span class="org">${esc(t.team_code)}</span>` : ""}</span>
+        <span>${t?.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(t.team_code)}</span>` : ""}${esc(t?.team_name || "—")}</span>
       </div>`).join("") || '<p class="hint">لا شيء</p>'}
     </div>
     <p class="hint" style="margin:14px 0">
@@ -5933,7 +5933,7 @@ function renderAssignmentsList(teams, assignments){
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
               <div class="avatar-circle" style="width:36px;height:36px;font-size:13px;background:${color}">${esc(initials(t.team_name))}</div>
               <div style="flex:1">
-                <strong style="font-size:13.5px">${esc(t.team_name)}</strong> <code style="font-size:10px;color:var(--gold);background:#fbf3e2;padding:1px 7px;border-radius:6px">${esc(t.team_code||"")}</code>
+                ${t.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(t.team_code)}</span>` : ""}<strong style="font-size:13.5px">${esc(t.team_name)}</strong>
               </div>
               <button class="btn btn-outline btn-sm" onclick='openAssignJudgeModal("${t.id}", ${jsArg(t.team_name)})'>+ تعيين محكّم</button>
             </div>
@@ -8789,9 +8789,9 @@ function filterProjectsView(){
         <details style="margin:0">
           <summary style="cursor:pointer; padding:18px 22px; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:14px;">
             <div style="flex:1; min-width:0;">
-              <strong style="font-size:15px; color:var(--navy)">${esc(p.title)}</strong>
+              ${p.teams?.team_code ? `<span class="tcode" style="margin-inline-end:8px">${esc(p.teams.team_code)}</span>` : ""}<strong style="font-size:15px; color:var(--navy)">${esc(p.title)}</strong>
               <div style="font-size:12px; color:var(--muted); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap">
-                <span><i data-lucide="users-round" style="width:12px;height:12px;vertical-align:-2px;display:inline-block"></i> ${esc(p.teams?.team_name||"")} <code style="font-size:10px;color:var(--gold)">${esc(p.teams?.team_code||"")}</code></span>
+                <span><i data-lucide="users-round" style="width:12px;height:12px;vertical-align:-2px;display:inline-block"></i> ${esc(p.teams?.team_name||"")}</span>
                 <span><i data-lucide="signpost" style="width:12px;height:12px;vertical-align:-2px;display:inline-block"></i> ${esc(p.teams?.tracks?.name_ar||"")}</span>
                 <span><i data-lucide="clock" style="width:12px;height:12px;vertical-align:-2px;display:inline-block"></i> ${fmtDate(p.submitted_at)}</span>
               </div>

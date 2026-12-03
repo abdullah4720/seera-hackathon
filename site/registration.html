@@ -1193,8 +1193,6 @@ async function renderDashHome(membership){
 
   box.innerHTML = `
     ${teamCodeCardHtml(team, membersRes?.count, jcInfo)}
-    ${jcInfo?.اللجنة ? `<div class="card" style="padding:13px 16px;margin-bottom:14px">
-      ${jcLineHtml(jcInfo)}</div>` : ""}
     <div class="home-grid">
       ${Object.entries(DASH_SECTIONS).filter(([key]) => key !== 'account').map(([key, s]) => `
         <button class="home-card" data-section="${key}" style="--accent:${s.color}">

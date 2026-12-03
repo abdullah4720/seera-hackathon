@@ -9125,6 +9125,54 @@ function filterParticipantsView(){
   if(cnt) cnt.textContent = `يظهر ${filtered.length} من ${allParticipantsCache.length}`;
   renderParticipantsTable(filtered);
 }
+/* ---- تعديل بيانات مشارك (الاسم، البريد، الجوال، الجهة) ---- */
+function openEditParticipantModal(id){
+  const p = allParticipantsCache.find(x => x.id === id); if(!p) return;
+  const active = !p._imported && p.activation_status !== "pending";
+  openModal(`
+    <h3>تعديل بيانات ${esc(p.full_name || "")}</h3>
+    ${p._imported ? `<p class="hint" style="margin:-6px 0 14px">لم يسجّل بعد — التعديل على بيانات القائمة فقط.</p>` : ""}
+    <div class="field"><label>الاسم</label><input id="ep-name" value="${esc(p.full_name||"")}"></div>
+    <div class="field"><label>البريد الإلكتروني</label><input id="ep-email" dir="ltr" value="${esc(p.email||"")}"></div>
+    ${active ? `<p class="hint" id="ep-email-note" style="margin:-6px 0 12px;color:var(--warning,#b45309)">هذا الحساب مفعّل: تغيير البريد يغيّر بريد الدخول (بنفس كلمة المرور)، فأبلغ المشارك بذلك.</p>` : ""}
+    <div class="field"><label>رقم الجوال</label><input id="ep-phone" dir="ltr" value="${esc(p.phone||"")}"></div>
+    <div class="field"><label>الجهة</label><input id="ep-org" value="${esc(p.organization||"")}"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="ep-save" onclick='saveEditParticipant(${jsArg(id)})'>حفظ</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+    </div>`);
+}
+async function saveEditParticipant(id){
+  const p = allParticipantsCache.find(x => x.id === id); if(!p) return;
+  const name  = document.getElementById("ep-name").value.trim();
+  const email = document.getElementById("ep-email").value.trim().toLowerCase();
+  const phone = document.getElementById("ep-phone").value.trim();
+  const org   = document.getElementById("ep-org").value.trim();
+  if(!name) return showToast("الاسم مطلوب", true);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showToast("البريد غير صحيح", true);
+  const emailChanged = email !== (p.email||"").toLowerCase();
+  const active = !p._imported && p.activation_status !== "pending";
+  if(emailChanged && active && !confirm(`سيتغير بريد الدخول لهذا المشارك إلى:\n${email}\n\nمتابعة؟`)) return;
+  const btn = document.getElementById("ep-save"); if(btn) btn.disabled = true;
+
+  if(p._imported){
+    const { error } = await sb.from("participant_roster")
+      .update({ full_name: name, email, phone: phone || null, organization: org || null }).eq("id", id);
+    if(btn) btn.disabled = false;
+    if(error) return showToast("خطأ: " + error.message, true);
+  } else {
+    const { data, error } = await sb.rpc("admin_update_participant",
+      { p_user_id: id, p_full_name: name, p_email: email, p_phone: phone, p_org: org });
+    if(btn) btn.disabled = false;
+    if(error) return showToast("خطأ: " + error.message, true);
+    if(!data?.success) return showToast(data?.error || "تعذّر الحفظ", true);
+  }
+  logActivity("تعديل بيانات مشارك", "profile", id,
+    emailChanged ? { name, old_email: p.email, new_email: email } : { name });
+  showToast(emailChanged && active ? "تم الحفظ — تغيّر بريد الدخول، أبلغ المشارك" : "تم حفظ البيانات");
+  closeModal();
+  renderParticipants();
+}
 function renderParticipantsTable(data){
   const box = document.getElementById("participants-table");
   if(!data.length){ box.innerHTML = `<div class="empty-state">لا توجد نتائج</div>`; return; }
@@ -9148,8 +9196,10 @@ function renderParticipantsTable(data){
         <td>${fmtDate(p.created_at)}</td>
         <td class="row-actions">
           ${p._imported
-            ? `<button class="btn btn-danger btn-sm" onclick="deleteRow('participant_roster','${p.id}', renderParticipants)">حذف</button>`
-            : `<button class="btn btn-outline btn-sm" onclick='openEditRoleModal("${p.id}", ${jsArg(p.full_name)})'>الأدوار</button>
+            ? `<button class="btn btn-outline btn-sm" onclick='openEditParticipantModal(${jsArg(p.id)})'>تعديل</button>
+               <button class="btn btn-danger btn-sm" onclick="deleteRow('participant_roster','${p.id}', renderParticipants)">حذف</button>`
+            : `<button class="btn btn-outline btn-sm" onclick='openEditParticipantModal(${jsArg(p.id)})'>تعديل</button>
+               <button class="btn btn-outline btn-sm" onclick='openEditRoleModal("${p.id}", ${jsArg(p.full_name)})'>الأدوار</button>
                <button class="btn btn-outline btn-sm" title="إعادة تعيين كلمة المرور"
                  onclick='quickReset("${p.id}", ${jsArg(p.full_name)}, ${jsArg(p.activation_status || "")})'>
                  <i data-lucide="rotate-ccw" style="width:14px;height:14px"></i></button>

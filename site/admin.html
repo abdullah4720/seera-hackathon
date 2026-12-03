@@ -2914,23 +2914,64 @@ async function searchUserForMember(){
     .limit(8);
 
   if(error){ box.innerHTML = `<div style="color:var(--danger);font-size:12.5px">خطأ: ${esc(error.message)}</div>`; return; }
-  if(!data.length){ box.innerHTML = `<div style="font-size:12.5px;color:var(--muted)">لا توجد نتائج</div>`; return; }
 
-  box.innerHTML = data.map(u => {
-    const alreadyInTeam = (u.team_members || []).length > 0;
-    return `
-      <div class="member-row-admin" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+  // المستوردون/المضافون الذين لم يُنشأ لهم حساب بعد (participant_roster)
+  const known = new Set((data||[]).map(u => (u.email||"").toLowerCase()));
+  const { data: roster } = await sb.from("participant_roster")
+    .select("id, full_name, email, phone, organization")
+    .or(`email.ilike.%${term}%,full_name.ilike.%${term}%`).limit(8);
+  const rosterOnly = (roster||[]).filter(r => r.email && !known.has(r.email.toLowerCase()));
+  window._addMemberRoster = {};
+  rosterOnly.forEach(r => { window._addMemberRoster[r.id] = r; });
+
+  const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(term);
+  const exactKnown = known.has(term.toLowerCase()) || rosterOnly.some(r => r.email.toLowerCase() === term.toLowerCase());
+
+  if(!data.length && !rosterOnly.length && !looksLikeEmail){
+    box.innerHTML = `<div style="font-size:12.5px;color:var(--muted)">لا توجد نتائج — اكتب البريد كاملًا لإضافته بحساب جديد</div>`; return;
+  }
+
+  const row = (name, email, action) => `
+      <div class="member-row-admin" style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);gap:10px">
         <div>
-          <div style="font-size:13.5px;font-weight:600">${esc(u.full_name)}</div>
-          <div style="font-size:12px;color:var(--muted)">${esc(u.email)}</div>
-        </div>
-        ${alreadyInTeam
-          ? `<span class="badge badge-gray">لديه فريق بالفعل</span>`
-          : `<button class="btn btn-primary btn-sm" style="width:auto;padding:7px 14px" onclick='addMemberToTeam("${u.id}", ${jsArg(u.full_name)})'>إضافة</button>`
-        }
-      </div>
-    `;
-  }).join("");
+          <div style="font-size:13.5px;font-weight:600">${name}</div>
+          <div style="font-size:12px;color:var(--muted)">${esc(email)}</div>
+        </div>${action}
+      </div>`;
+
+  box.innerHTML =
+    data.map(u => row(esc(u.full_name), u.email,
+      (u.team_members || []).length
+        ? `<span class="badge badge-gray">لديه فريق بالفعل</span>`
+        : `<button class="btn btn-primary btn-sm" style="width:auto;padding:7px 14px" onclick='addMemberToTeam("${u.id}", ${jsArg(u.full_name)})'>إضافة</button>`
+    )).join("")
+    + rosterOnly.map(r => row(`${esc(r.full_name || r.email)} <span class="badge badge-gray" style="font-size:10.5px">لم يسجّل بعد</span>`, r.email,
+        `<button class="btn btn-primary btn-sm" style="width:auto;padding:7px 14px" onclick='addRosterMemberToTeam(${jsArg(r.id)})'>إضافة</button>`
+      )).join("")
+    + (looksLikeEmail && !exactKnown ? row(`إضافة بريد جديد`, term,
+        `<button class="btn btn-outline btn-sm" style="width:auto;padding:7px 14px" onclick='addEmailMemberToTeam(${jsArg(term)})'>إضافة بحساب جديد</button>`) : "")
+    + (rosterOnly.length || (looksLikeEmail && !exactKnown)
+        ? `<p class="hint" style="margin-top:8px">من لم يسجّل بعد يُنشأ له حساب «بانتظار التفعيل» ويُضاف للفريق، ويفعّله لاحقًا ببريده.</p>` : "");
+}
+async function addRosterMemberToTeam(rosterId){
+  const r = (window._addMemberRoster || {})[rosterId];
+  if(!r) return;
+  await addMemberByEmail(r.email, r.full_name, r.phone, r.organization);
+}
+async function addEmailMemberToTeam(email){
+  await addMemberByEmail(email, null, null, null);
+}
+async function addMemberByEmail(email, name, phone, org){
+  const { teamId, currentCount, maxSize } = window.currentAddMemberTeam;
+  if(currentCount >= maxSize){ showToast("الفريق مكتمل العدد بالفعل", true); return; }
+  const { data, error } = await sb.rpc("admin_add_member_by_email", {
+    p_team_id: teamId, p_email: email, p_name: name || null, p_phone: phone || null, p_org: org || null });
+  if(error) return showToast("خطأ: " + error.message, true);
+  if(!data?.success) return showToast(data?.error || "تعذّرت الإضافة", true);
+  logActivity("إضافة عضو لفريق", "team", teamId, { member_name: name || email, account_created: data.account_created });
+  showToast(data.account_created ? `أُنشئ حساب لـ ${name || email} وأُضيف للفريق (بانتظار التفعيل)` : `تمت إضافة ${name || email} للفريق`);
+  closeModal();
+  renderTeams();
 }
 async function addMemberToTeam(userId, userName){
   const { teamId, currentCount, maxSize } = window.currentAddMemberTeam;

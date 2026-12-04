@@ -2185,7 +2185,7 @@ async function renderMentorshipTab(membership){
         <div class="bk-card ${cls}">
           <div class="bk-head">
             <span class="bk-tag">${label}</span>
-            ${b.status !== "cancelled" && !sessionEnded
+            ${b.status !== "cancelled" && !sessionEnded && !live
               ? `<button class="bk-cancel" onclick="cancelMyMentorBooking('${b.id}')">إلغاء الحجز</button>`
               : ""}
           </div>

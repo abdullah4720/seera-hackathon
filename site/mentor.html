@@ -719,6 +719,29 @@ async function setSessionHeld(bookingId, held){
   renderSlots();
 }
 
+function openNotHeldModal(bookingId, teamName){
+  openModal(`
+    <h3 style="margin:0 0 4px">الجلسة لم تُعقد</h3>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 16px">فريق: ${esc(teamName || "")}</p>
+    <div class="field"><label>السبب</label><select id="nh-reason">
+      <option value="team_absent">لم يحضر الفريق</option>
+      <option value="mentor_absent">لم أتمكن من الحضور</option>
+      <option value="other">سبب آخر</option></select></div>
+    <div class="field"><label>ملاحظة (اختياري)</label><input id="nh-note"></div>
+    <div style="display:flex; gap:10px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">رجوع</button>
+      <button class="btn btn-primary" style="flex:1" onclick="saveNotHeld('${bookingId}')">حفظ</button>
+    </div>`);
+}
+async function saveNotHeld(bookingId){
+  const { data, error } = await sb.rpc("close_mentor_session", {
+    p_booking_id: bookingId, p_held: false,
+    p_reason: document.getElementById("nh-reason").value, p_note: document.getElementById("nh-note").value
+  });
+  if(error || !data?.success){ alert(data?.error || error?.message || "تعذّر الإجراء"); return; }
+  closeModal(); renderSlots();
+}
+
 function setSlotFilter(k){
   window._slotFilter = k;
   renderSlots();
@@ -904,7 +927,8 @@ async function renderSlots(){
             ${new Date(s.start_time) <= new Date()
               ? (booking.held_at
                  ? `<button class="btn btn-outline btn-sm" onclick="setSessionHeld('${booking.id}', false)">تراجع عن التأكيد</button>`
-                 : `<button class="btn btn-primary btn-sm" onclick="setSessionHeld('${booking.id}', true)">تمت الاستشارة</button>`)
+                 : `<button class="btn btn-primary btn-sm" onclick="setSessionHeld('${booking.id}', true)">تمت الاستشارة</button>
+                    <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick='openNotHeldModal("${booking.id}", ${jsArg(booking.teams?.team_name || "")})'>لم تُعقد</button>`)
               : ""}
             <button class="btn btn-outline btn-sm" onclick='openFeedbackModal(${jsArg({bookingId: booking.id, teamId: booking.team_id, teamName: booking.teams?.team_name, startTime: s.start_time, endTime: s.end_time})})'>ملاحظات الجلسة</button>
             ${new Date(s.end_time) > new Date()
@@ -1047,6 +1071,8 @@ async function saveFeedback(bookingId, teamId, startTime){
   if(fbError){ alertBox.textContent = "خطأ: " + fbError.message; alertBox.className = "alert error"; return; }
 
   await sb.from("mentor_bookings").update({ status: "completed" }).eq("id", bookingId);
+  // كتابة الملاحظات تعني أن الجلسة انعقدت
+  if(new Date(startTime) <= new Date()) await sb.rpc("confirm_session_held", { p_booking_id: bookingId, p_held: true });
   closeModal();
   renderSlots();
 }

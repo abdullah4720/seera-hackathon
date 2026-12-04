@@ -3079,6 +3079,7 @@ async function renderMentorshipAdmin(){
   main.innerHTML = `<div class="page-header"><div><h1>إدارة الإرشاد</h1><p>إدارة عملية الإرشاد: توجيه الفرق للمرشدين، وضبط قواعد الحجز، ومتابعة المواعيد</p></div></div>
     <div class="tabs" id="mentorship-tabs">
       <div class="tab ${mentorshipTab==='overview'?'active':''}" data-t="overview">نظرة عامة</div>
+      <div class="tab ${mentorshipTab==='sessions'?'active':''}" data-t="sessions">متابعة الجلسات</div>
       <div class="tab ${mentorshipTab==='mentors'?'active':''}" data-t="mentors">المرشدون</div>
       <div class="tab ${mentorshipTab==='teams'?'active':''}" data-t="teams">الفرق</div>
       <div class="tab ${mentorshipTab==='settings'?'active':''}" data-t="settings">إعدادات التوجيه</div>
@@ -3092,38 +3093,138 @@ async function renderMentorshipAdmin(){
     renderMentorshipAdmin();
   });
 
+  clearInterval(window._mentRefresh);
+  if(mentorshipTab === "overview" || mentorshipTab === "sessions"){
+    // تحديث تلقائي كل دقيقة ما دامت الصفحة مفتوحة على هذا التبويب
+    window._mentRefresh = setInterval(() => {
+      if(!document.getElementById("mentorship-body") || document.hidden) return;
+      if(document.getElementById("modal-overlay")?.classList.contains("active")) return;
+      if(document.activeElement?.id === "msess-q" || document.querySelector(".msess-ck:checked")) return;
+      mentorshipTab === "overview" ? renderMentorshipOverview(true) : renderMentorshipSessions(true);
+    }, 60000);
+  }
   if(mentorshipTab === "overview") renderMentorshipOverview();
+  else if(mentorshipTab === "sessions") renderMentorshipSessions();
   else if(mentorshipTab === "mentors") renderMentorshipMentorsList();
   else if(mentorshipTab === "teams") renderMentorshipTeamsList();
   else renderMentorshipSettings();
 }
 
 /* ---------------- نظرة عامة ---------------- */
-async function renderMentorshipOverview(){
+async function renderMentorshipOverview(silent){
   const body = document.getElementById("mentorship-body");
-  body.innerHTML = `<div class="grid-stats" id="mentorship-stats">${skeletonCards(3)}</div>`;
-
-  const [slots, bookings, teams] = await Promise.all([
-    sb.from("mentor_slots").select("id, is_booked"),
-    sb.from("mentor_bookings").select("id, status"),
-    sb.from("teams").select("id, status").eq("status","confirmed"),
-  ]);
-  const totalSlots = slots.data?.length || 0;
-  const bookedSlots = (slots.data||[]).filter(s=>s.is_booked).length;
-  const confirmed = (bookings.data||[]).filter(b=>b.status==="confirmed").length;
-  const completed = (bookings.data||[]).filter(b=>b.status==="completed").length;
-  const pending = (bookings.data||[]).filter(b=>b.status==="pending").length;
-  const totalTeams = teams.data?.length || 0;
-
-  document.getElementById("mentorship-stats").innerHTML = `
-    ${statCard(totalSlots, "إجمالي المواعيد")}
-    ${statCard(bookedSlots + " / " + totalSlots, "مواعيد محجوزة")}
-    ${statCard(pending, "بانتظار تأكيد المرشد")}
-    ${statCard(confirmed, "مؤكدة")}
-    ${statCard(completed, "جلسات مكتملة")}
-    ${statCard(totalTeams - (bookings.data||[]).length > 0 ? totalTeams - new Set((bookings.data||[]).map(()=>1)).size : "—", "فرق بلا موعد بعد")}
-  `;
+  if(!silent) body.innerHTML = `<div class="grid-stats" id="mentorship-stats">${skeletonCards(3)}</div>`;
+  const { data: d, error } = await sb.rpc("mentorship_stats");
+  if(error){ body.innerHTML = `<div class="card"><div class="alert alert-error">${esc(error.message)}</div></div>`; return; }
+  const by = d.cancel_by || {};
+  const srcLbl = { team: "الفريق", mentor: "المرشد", admin: "الإدارة", system: "آلي", unknown: "غير مسجَّل (قبل التحديث)" };
+  const noTeams = Math.max(0, d.teams_total - d.teams_booked);
+  body.innerHTML = `
+    <div class="grid-stats" id="mentorship-stats">
+      ${statCard(d.held, "جلسات انعقدت")}
+      ${statCard(d.live, "جارية الآن")}
+      ${statCard(d.upcoming, "قادمة محجوزة")}
+      ${statCard(d.pending, "انتهى وقتها ولم تُؤكَّد")}
+      ${statCard(d.not_held, "لم تُعقد")}
+      ${statCard(d.review, "بحاجة لمراجعة")}
+      ${statCard(d.slots_available, "مواعيد متاحة للحجز الآن")}
+      ${statCard(`${d.teams_held} / ${d.teams_total}`, "فرق استفادت من جلسة منعقدة")}
+      ${statCard(noTeams, "فرق بلا أي حجز")}
+    </div>
+    <div class="card" style="margin-top:14px">
+      <strong>الإلغاءات (${d.cancelled})</strong>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        ${Object.entries(by).map(([k, n]) => `<span class="badge badge-gray" style="font-size:12.5px;padding:5px 10px">${esc(srcLbl[k] || k)}: <b>${n}</b></span>`).join("") || '<span class="hint">لا إلغاءات</span>'}
+      </div>
+      <p class="hint" style="margin:10px 0 0">إلغاء الفريق قبل الموعد غالبًا لتبديل الوقت. «لم تُعقد» تُحسب منفصلة. مواعيد أغلقها المرشد بإلغائه: ${d.slots_closed_by_mentor}. يتحدّث كل دقيقة.</p>
+    </div>
+    ${(d.pending || d.review) ? `<div class="card" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span>${d.pending ? `<b>${d.pending}</b> جلسة انتهى وقتها ولم تُغلق` : ""}${d.pending && d.review ? " · " : ""}${d.review ? `<b>${d.review}</b> بحاجة لمراجعة` : ""}</span>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="mentorshipTab='sessions';renderMentorshipAdmin()">متابعة الجلسات</button></div>` : ""}`;
 }
+
+/* ---------------- متابعة الجلسات (إغلاق: انعقدت / لم تُعقد) ---------------- */
+let msessFilter = "pending", msessCache = [];
+const MSESS_STATE = { pending: ["انتهى وقتها ولم تُؤكَّد","badge-gold"], live: ["جارية","badge-teal"], held: ["انعقدت","badge-green"],
+  not_held: ["لم تُعقد","badge-red"], review: ["بحاجة لمراجعة","badge-red"], cancelled: ["ملغاة","badge-gray"] };
+const MSESS_REASON = { team_absent: "لم يحضر الفريق", mentor_absent: "لم يحضر المرشد", other: "سبب آخر" };
+const MSESS_BY = { team: "الفريق", mentor: "المرشد", admin: "الإدارة" };
+async function renderMentorshipSessions(silent){
+  const body = document.getElementById("mentorship-body");
+  if(!silent) body.innerHTML = `<div class="card"><p class="hint">جارٍ التحميل…</p></div>`;
+  const { data, error } = await sb.rpc("mentorship_sessions_followup");
+  if(error){ body.innerHTML = `<div class="card"><div class="alert alert-error">${esc(error.message)}</div></div>`; return; }
+  msessCache = data || [];
+  drawMentorshipSessions();
+}
+function drawMentorshipSessions(){
+  const body = document.getElementById("mentorship-body");
+  const q = (document.getElementById("msess-q")?.value || "").trim().toLowerCase();
+  const counts = {}; msessCache.forEach(r => counts[r.state] = (counts[r.state] || 0) + 1);
+  const rows = msessCache.filter(r => (msessFilter === "all" || r.state === msessFilter) &&
+    (!q || [r.mentor_name, r.team_name, r.team_code].some(x => (x || "").toLowerCase().includes(q))));
+  const t = d => new Date(d).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
+  const canClose = r => ["pending","live","review","not_held","held"].includes(r.state);
+  body.innerHTML = `
+    <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${["pending","review","live","held","not_held","cancelled","all"].map(k => `<button class="btn ${msessFilter===k?'btn-primary':'btn-outline'} btn-sm" style="width:auto"
+        onclick="msessFilter='${k}';drawMentorshipSessions()">${k==="all" ? "الكل" : MSESS_STATE[k][0]} (${k==="all" ? msessCache.length : (counts[k]||0)})</button>`).join("")}
+      <input id="msess-q" placeholder="بحث بالمرشد أو الفريق" value="${esc(q)}" oninput="drawMentorshipSessions()" style="flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
+    </div>
+    ${msessFilter === "pending" && rows.length ? `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px"><input type="checkbox" style="width:auto" onchange="document.querySelectorAll('.msess-ck').forEach(c=>c.checked=this.checked)"> تحديد الكل</label>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="msessBulkHeld()">تأكيد انعقاد المحدد</button>
+      <span class="hint">الجلسات التي انتهى وقتها ولم يغلقها المرشد — أغلقها بعد التحقق منه أو من الفريق</span></div>` : ""}
+    <div class="card" style="padding:0;overflow:auto"><table style="margin:0"><thead><tr>
+      ${msessFilter === "pending" ? "<th></th>" : ""}<th>الموعد</th><th>المرشد</th><th>الفريق</th><th>الحالة</th><th>بلاغ الفريق</th><th>التفاصيل</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        ${msessFilter === "pending" ? `<td><input type="checkbox" class="msess-ck" value="${r.booking_id}" style="width:auto"></td>` : ""}
+        <td style="white-space:nowrap">${t(r.start_time)}–${t(r.end_time)}</td>
+        <td>${esc(r.mentor_name || "—")}</td>
+        <td>${r.team_code ? `<code class="tcode">${esc(r.team_code)}</code> ` : ""}${esc(r.team_name || "—")}</td>
+        <td><span class="badge ${MSESS_STATE[r.state][1]}">${MSESS_STATE[r.state][0]}</span></td>
+        <td style="font-size:12.5px">${r.team_report === "not_held" ? '<span style="color:#B91C1C">لم تُعقد</span>' : r.team_report === "held" ? "قيّمت الجلسة" : "—"}</td>
+        <td style="font-size:12px;color:var(--muted)">${[
+          r.not_held_reason ? `${MSESS_REASON[r.not_held_reason] || ""}${r.not_held_by ? ` (حسب ${MSESS_BY[r.not_held_by] || ""})` : ""}` : "",
+          r.not_held_note ? esc(r.not_held_note) : "",
+          r.state === "cancelled" && r.cancel_source ? `ألغاها: ${({team:"الفريق",mentor:"المرشد",admin:"الإدارة",system:"آلي"})[r.cancel_source] || ""}` : "",
+          r.has_notes ? "ملاحظات المرشد مكتوبة" : "",
+          r.closed_by_name ? `أغلقها: ${esc(r.closed_by_name)}` : ""].filter(Boolean).join("<br>")}</td>
+        <td style="white-space:nowrap">${canClose(r) ? `
+          ${r.state !== "held" ? `<button class="btn btn-primary btn-sm" style="width:auto" onclick="msessCloseAndRefresh('${r.booking_id}')">انعقدت</button>` : ""}
+          ${r.state !== "not_held" ? `<button class="btn btn-outline btn-sm" style="width:auto;color:var(--danger)" onclick="msessNotHeldModal('${r.booking_id}')">لم تُعقد</button>` : ""}` : ""}</td>
+      </tr>`).join("") || `<tr><td colspan="8" class="hint" style="padding:16px">لا جلسات بهذه الحالة</td></tr>`}
+    </tbody></table></div>
+    <p class="hint">تُعرض الجلسات التي بدأ وقتها فقط. الإغلاق لا يحذف أي موعد أو حجز. يتحدّث كل دقيقة.</p>`;
+  const inp = document.getElementById("msess-q"); if(inp && q){ inp.focus(); inp.setSelectionRange(q.length, q.length); }
+}
+async function msessClose(id, held, reason, note){
+  const { data, error } = await sb.rpc("close_mentor_session", { p_booking_id: id, p_held: held, p_reason: reason || null, p_note: note || null });
+  if(error || !data?.success){ showToast(data?.error || error?.message || "تعذّر الإغلاق", true); return false; }
+  logActivity(held ? "إغلاق جلسة إرشاد: انعقدت" : "إغلاق جلسة إرشاد: لم تُعقد", "mentor_bookings", id, reason ? { reason } : null);
+  return true;
+}
+async function msessBulkHeld(){
+  const ids = [...document.querySelectorAll(".msess-ck:checked")].map(c => c.value);
+  if(!ids.length){ showToast("حدّد جلسة واحدة على الأقل", true); return; }
+  if(!confirm(`تأكيد انعقاد ${ids.length} جلسة؟`)) return;
+  let ok = 0; for(const id of ids){ if(await msessClose(id, true)) ok++; }
+  showToast(`أُكّد انعقاد ${ok} جلسة`); renderMentorshipSessions();
+}
+function msessNotHeldModal(id){
+  openModal(`<h3 style="margin:0 0 12px">الجلسة لم تُعقد</h3>
+    <div class="field"><label>السبب</label><select id="mnh-reason">
+      <option value="team_absent">لم يحضر الفريق</option><option value="mentor_absent">لم يحضر المرشد</option><option value="other">سبب آخر</option></select></div>
+    <div class="field"><label>ملاحظة (اختياري)</label><input id="mnh-note"></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary" onclick="msessNotHeldSave('${id}')">حفظ</button>
+    <button class="btn btn-outline" onclick="closeModal()">إلغاء</button></div>`);
+}
+async function msessNotHeldSave(id){
+  if(await msessClose(id, false, document.getElementById("mnh-reason").value, document.getElementById("mnh-note").value)){
+    closeModal(); showToast("سُجّلت الجلسة: لم تُعقد"); renderMentorshipSessions();
+  }
+}
+async function msessCloseAndRefresh(id){ if(await msessClose(id, true)){ showToast("أُكّد الانعقاد"); renderMentorshipSessions(); } }
 
 /* ---------------- المرشدون ---------------- */
 let mentorsStatusFilter = "";   // "" = الكل | "active" | "inactive"
@@ -3165,7 +3266,7 @@ async function renderMentorshipMentorsList(){
     .eq("roles.key", "mentor");
 
   const { data: slots } = await sb.from("mentor_slots").select("id, mentor_user_id, is_booked, start_time");
-  const { data: bookings } = await sb.from("mentor_bookings").select("id, status, slot_id, mentor_slots(mentor_user_id)");
+  const { data: bookings } = await sb.from("mentor_bookings").select("id, status, held_at, slot_id, mentor_slots(mentor_user_id)");
 
   mentorsCache = { mentorRoles: mentorRoles||[], slots: slots||[], bookings: bookings||[] };
   drawMentorsTable();
@@ -3199,12 +3300,13 @@ function drawMentorsTable(){
   }
 
   box.innerHTML = `<table><thead><tr>
-    <th>المرشد</th><th>الحالة</th><th>حضور اليوم</th><th>التخصص / المسمى الوظيفي</th><th>إجمالي المواعيد</th><th>المحجوزة</th><th>الجلسات المغلقة</th><th></th>
+    <th>المرشد</th><th>الحالة</th><th>حضور اليوم</th><th>التخصص / المسمى الوظيفي</th><th>إجمالي المواعيد</th><th>المحجوزة</th><th>الجلسات المنعقدة</th><th></th>
     </tr></thead><tbody>
     ${rows.map(m => {
       const mySlots = slots.filter(s => s.mentor_user_id === m.user_id);
-      const myBooked = mySlots.filter(s => s.is_booked).length;
-      const myClosed = bookings.filter(b => b.mentor_slots?.mentor_user_id === m.user_id && b.status === "completed").length;
+      const myB = bookings.filter(b => b.mentor_slots?.mentor_user_id === m.user_id && b.status !== "cancelled");
+      const myBooked = myB.length;
+      const myClosed = myB.filter(b => b.held_at).length;
       const hasFutureSlots = mySlots.some(s => new Date(s.start_time) > new Date() && s.is_booked);
       const active = m.profiles?.is_active !== false;
       const name = m.profiles?.full_name || "";
@@ -3963,10 +4065,8 @@ async function renderMentorshipSettings(){
 
     <div class="card" style="margin-top:14px">
       <h3 style="margin:0 0 6px">جلسات تنتظر تأكيدًا</h3>
-      <p class="hint" style="margin:0 0 14px">
-        مضى وقتها ولم يؤكّد المرشد انعقادها — تابعها معه أو أكّدها نيابةً عنه
-      </p>
-      <div id="mb-unconfirmed"><p class="hint">جارٍ التحميل...</p></div>
+      <p class="hint" style="margin:0 0 14px">انتقلت متابعة الجلسات وإغلاقها (انعقدت / لم تُعقد) إلى تبويب مستقل.</p>
+      <button class="btn btn-primary btn-sm" style="width:auto" onclick="mentorshipTab='sessions';renderMentorshipAdmin()">متابعة الجلسات</button>
     </div>`;
 
   loadMentorshipHealth();

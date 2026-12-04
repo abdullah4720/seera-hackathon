@@ -148,7 +148,7 @@ function extract(out: any) {
 }
 
 async function callClaude(system: any[], messages: any[], maxTokens: number, withSearch: boolean) {
-  const body: any = { model: MODEL, max_tokens: maxTokens, temperature: 0.2, system, messages };
+  const body: any = { model: MODEL, max_tokens: maxTokens, system, messages };
   if (withSearch) {
     body.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 4, allowed_domains: VERIFY_DOMAINS }];
   }

@@ -3533,14 +3533,30 @@ async function renderMentorshipSettings(){
   const { data: rows } = await sb.from("platform_settings")
     .select("key,value")
     .in("key", ["mentorship_mode","max_bookings_per_day","allow_same_mentor_gap",
-                "same_mentor_gap_hours","booking_lead_minutes","booking_opens_at"]);
+                "same_mentor_gap_hours","booking_lead_minutes","booking_opens_at",
+                "ai_advisor_enabled","ai_advisor_daily_limit"]);
 
   const S = Object.fromEntries((rows||[]).map(r => [r.key, r.value]));
   const mode = S.mentorship_mode || "self";
   const modeLabel = mode === "admin_only" ? "توجيه من الإدارة فقط" : "حجز ذاتي من الفريق";
 
+  const aiOn = String(S.ai_advisor_enabled ?? "true") === "true";
+  setTimeout(loadAiAdvisorStats, 0);
   body.innerHTML = `
     <div class="card">
+      <h3 style="margin:0 0 6px">المرشد الذكي ✨</h3>
+      <p class="hint" style="margin:0 0 14px">مساعد بالذكاء الاصطناعي في حساب كل فريق (قسم الإرشاد ← المرشد الذكي)، يعرف مشروع الفريق ومعايير التحكيم.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600">
+          <input type="checkbox" id="ai-enabled" ${aiOn ? "checked" : ""}> مفعّل للفرق</label>
+        <div class="field" style="margin:0;max-width:200px"><label>حد الأسئلة يوميًا لكل فريق</label>
+          <input type="number" id="ai-limit" min="1" max="500" value="${esc(S.ai_advisor_daily_limit || "30")}"></div>
+        <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveAiAdvisorSettings()">حفظ</button>
+      </div>
+      <div id="ai-stats" style="margin-top:14px"><p class="hint">جارٍ تحميل الإحصائيات…</p></div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
       <h3 style="margin:0 0 10px">من يوجّه الفرق للمرشدين؟</h3>
       <p class="hint" style="margin-bottom:16px">
         الوضع الحالي: <strong style="color:var(--ink)">${modeLabel}</strong></p>
@@ -3617,6 +3633,31 @@ async function renderMentorshipSettings(){
 /* ---------------- مسارات المنظّمين ---------------- */
 // عدة منظّمين، كلٌّ لمسار: المنظّم يرى فرق مساره فقط بدل قائمة
 // كل الفرق.
+
+async function saveAiAdvisorSettings(){
+  const on = document.getElementById("ai-enabled").checked;
+  const lim = Math.max(1, Math.min(500, parseInt(document.getElementById("ai-limit").value, 10) || 30));
+  const { error } = await sb.from("platform_settings").upsert([
+    { key: "ai_advisor_enabled", value: on ? "true" : "false" },
+    { key: "ai_advisor_daily_limit", value: String(lim) }], { onConflict: "key" });
+  if(error) return showToast("خطأ: " + error.message, true);
+  logActivity("إعدادات المرشد الذكي", "platform_settings", null, { enabled: on, limit: lim });
+  showToast(on ? `المرشد الذكي مفعّل — ${lim} سؤالًا يوميًا لكل فريق` : "أُوقف المرشد الذكي");
+}
+async function loadAiAdvisorStats(){
+  const box = document.getElementById("ai-stats"); if(!box) return;
+  const { data, error } = await sb.rpc("ai_advisor_stats");
+  if(error || !data){ box.innerHTML = `<p class="hint">تعذّر تحميل الإحصائيات</p>`; return; }
+  const st = (v, l) => `<div style="background:var(--bg,#faf7ee);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:110px"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:var(--muted)">${l}</div></div>`;
+  box.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${st(data.teams_used, "فريق استخدمه")}${st(data.questions, "سؤال إجمالًا")}${st(data.today, "سؤال اليوم")}${st(data.evaluations, "تقييم مبدئي")}
+      ${st(Math.round(((data.tokens_in||0) + (data.tokens_out||0))/1000) + "K", "توكنز مستهلكة")}
+    </div>
+    ${(data.recent||[]).length ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">آخر الأسئلة</summary>
+      <table style="margin-top:8px"><thead><tr><th>الوقت</th><th>الفريق</th><th>السؤال</th></tr></thead><tbody>
+      ${data.recent.map(r => `<tr><td style="white-space:nowrap;font-size:12px">${fmtDate(r.created_at)}</td><td style="font-size:12px"><code>${esc(r.team_code||"")}</code> ${esc(r.team_name||"")}</td><td style="font-size:12.5px">${r.mode === "evaluate" ? "📊 " : ""}${esc(r.content)}</td></tr>`).join("")}
+      </tbody></table></details>` : ""}`;
+}
 
 async function loadFacilitatorTracks(){
   const box = document.getElementById("fac-tracks");

@@ -184,10 +184,11 @@ serve(async (req) => {
     const reply = (out.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim()
       || "عذرًا، لم أتمكن من صياغة رد. أعد صياغة السؤال.";
 
+    const t0 = Date.now(); // توقيتان متتاليان ليبقى ترتيب السؤال قبل الرد
     await admin.from("ai_advisor_messages").insert([
-      { team_id: teamId, user_id: user.id, role: "user", mode,
+      { team_id: teamId, user_id: user.id, role: "user", mode, created_at: new Date(t0).toISOString(),
         content: mode === "evaluate" ? "قيّم فكرتنا على معايير التحكيم" : question },
-      { team_id: teamId, user_id: null, role: "assistant", mode, content: reply,
+      { team_id: teamId, user_id: null, role: "assistant", mode, content: reply, created_at: new Date(t0 + 5).toISOString(),
         tokens_in: out.usage?.input_tokens ?? null, tokens_out: out.usage?.output_tokens ?? null },
     ]);
 

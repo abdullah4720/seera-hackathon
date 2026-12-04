@@ -403,6 +403,25 @@
   .ai-chip:hover{border-color:var(--gold)}
   .ai-input{display:flex;gap:8px;align-items:flex-end}
   .ai-input textarea{flex:1;min-height:48px;max-height:160px;resize:vertical;padding:11px 12px;border:1px solid var(--border);border-radius:12px;font-family:inherit;font-size:14px}
+  .ai-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .ai-conv{max-width:260px;padding:7px 10px;border:1px solid var(--border);border-radius:999px;font-family:inherit;font-size:12.5px;background:#fff}
+  .ai-remaining{margin-inline-start:auto;font-size:12px;color:var(--muted);background:#F7F3E6;border-radius:999px;padding:5px 11px}
+  .ai-remaining.low{color:#B45309;background:#FEF3C7}
+  .ai-status{font-size:12.5px;color:var(--muted);margin-bottom:4px}
+  .ai-msg.streaming .ai-body:empty{display:none}
+  .ai-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:7px;border-top:1px dashed #EAD9A4}
+  .ai-act-btns{display:flex;gap:4px}
+  .ai-act{border:1px solid #EAD9A4;background:#fff;border-radius:8px;padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit}
+  .ai-act.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .ai-badge{font-size:11.5px;border-radius:999px;padding:3px 9px}
+  .ai-badge.ok{background:#E7F6EE;color:#0F7B6C}
+  .ai-badge.warn{background:#FEF3C7;color:#92400E}
+  .ai-fb{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+  .ai-fb-reasons{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px}
+  .ai-fb textarea{min-height:44px;padding:8px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px}
+  .ai-err{color:#B91C1C;font-size:13px}
+  .ai-msg.assistant table{display:block;overflow-x:auto;white-space:nowrap}
+  @media (max-width:600px){ .ai-msg{max-width:96%} .ai-remaining{margin-inline-start:0} }
   .ai-typing{align-self:flex-end;font-size:13px;color:var(--muted);padding:6px 10px}
 </style>
 <script src="config.js"></script>
@@ -1649,20 +1668,28 @@ function aiMd(text){
   flush();
   return html.replace(/(<br>){3,}/g, "<br><br>");
 }
+const AI_DISLIKE_REASONS = ["معلومة غير دقيقة","مصدر غير صحيح","لم يُجب عن السؤال","أسلوب غير مناسب","أخرى"];
 async function renderAiAdvisorTab(membership){
   const box = document.getElementById("dash-tab-body");
   if(!membership?.team_id){
     box.innerHTML = `<div class="card"><div class="empty-state">المرشد الذكي متاح لأعضاء الفرق. انضم لفريق أولًا.</div></div>`;
     return;
   }
+  const teamId = membership.team_id;
   box.innerHTML = `
     <div class="card ai-wrap">
       <div>
         <h3 style="margin:0 0 4px">المرشد الذكي ✨</h3>
         <p style="margin:0;color:var(--muted);font-size:13px;line-height:1.8">
           مساعد بالذكاء الاصطناعي يعرف مشروعكم ومساركم ومعايير التحكيم. اسألوه عن تطوير الفكرة، نموذج العمل، الجدوى، قياس الأثر، أو العرض التقديمي.
-          <br><strong>تنبيه:</strong> تحققوا من أي محتوى يتعلق بالسيرة من المصادر الموثوقة أو مع المرشدين، ورده إرشادي لا يمثل لجنة التحكيم.
+          <br><strong>تنبيه:</strong> تحققوا من أي محتوى يتعلق بالسيرة من المصادر الموثوقة أو مع المرشدين، والرد يُعدّ إرشاديًا لا يمثل لجنة التحكيم.
+          <br>تُحفظ المحادثات ويطّلع عليها فريق إدارة الهاكثون لضمان جودة الإرشاد، فلا تشاركوا فيها بيانات شخصية.
         </p>
+      </div>
+      <div class="ai-bar">
+        <select id="ai-conv" class="ai-conv" title="المحادثات"></select>
+        <button class="ai-chip" id="ai-new">＋ محادثة جديدة</button>
+        <span id="ai-remaining" class="ai-remaining"></span>
       </div>
       <div class="ai-chips" id="ai-chips">
         <button class="ai-chip" data-eval="1">📊 قيّم فكرتنا على معايير التحكيم</button>
@@ -1676,54 +1703,179 @@ async function renderAiAdvisorTab(membership){
         <textarea id="ai-q" maxlength="1500" placeholder="اكتبوا سؤالكم…"></textarea>
         <button class="btn btn-primary" id="ai-send" style="width:auto;padding:12px 18px">إرسال</button>
       </div>
-      <div id="ai-remaining" style="font-size:12px;color:var(--muted)"></div>
     </div>`;
   if(window.lucide) lucide.createIcons();
 
   const log = document.getElementById("ai-log");
-  const addMsg = (role, content, meta) => {
-    const d = document.createElement("div");
-    d.className = "ai-msg " + role;
-    d.innerHTML = (role === "assistant" ? aiMd(content) : esc(content).replace(/\n/g, "<br>")) + (meta ? `<div class="ai-meta">${esc(meta)}</div>` : "");
-    log.appendChild(d); log.scrollTop = log.scrollHeight;
+  const convSel = document.getElementById("ai-conv");
+  const remEl = document.getElementById("ai-remaining");
+  let all = [], names = {}, myRatings = {}, currentConv = null, busy = false;
+
+  const setRemaining = (rem, lim) => { remEl.textContent = `المتبقي لفريقكم اليوم: ${rem} من ${lim} سؤالًا`; remEl.classList.toggle("low", rem <= 3); };
+  const riyadhDayStart = () => { const n = new Date(Date.now() + 3*3600e3); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - 3*3600e3).toISOString(); };
+
+  const badgeHtml = (m) => m.verification === "verified"
+      ? `<span class="ai-badge ok">✓ موثّق — رجع إلى ${m.sources_count || ""} ${m.sources_count > 2 ? "مصادر" : "مصدر"}</span>`
+      : m.verification === "unverified" ? `<span class="ai-badge warn">ℹ من معرفة المرشد — يُرجى التحقق</span>` : "";
+  const actionsHtml = (m) => !m.id ? "" : `
+      <div class="ai-actions" data-id="${m.id}">
+        ${badgeHtml(m)}
+        <span class="ai-act-btns">
+          <button class="ai-act" data-act="copy" title="نسخ">نسخ</button>
+          <button class="ai-act ${myRatings[m.id] === 1 ? "on" : ""}" data-act="up" title="مفيد">👍</button>
+          <button class="ai-act ${myRatings[m.id] === -1 ? "on" : ""}" data-act="down" title="غير مفيد">👎</button>
+        </span>
+      </div>`;
+  const msgHtml = (m) => {
+    if(m.role === "user"){
+      const who = m.user_id && names[m.user_id] ? `<div class="ai-meta">${esc(names[m.user_id])}</div>` : "";
+      return `<div class="ai-msg user">${esc(m.content).replace(/\n/g,"<br>")}${who}</div>`;
+    }
+    return `<div class="ai-msg assistant" data-mid="${m.id||""}"><div class="ai-body">${aiMd(m.content)}</div>${actionsHtml(m)}</div>`;
+  };
+  const welcome = () => `<div class="ai-msg assistant"><div class="ai-body">${aiMd(`مرحبًا بفريق **${membership.teams?.team_name || ""}**\nأنا المرشد الذكي لهاكثون السيرة النبوية. يسرّني أن أعينكم في تطوير مشروعكم؛ اسألوا عن أي جانب منه، أو اضغطوا «قيّم فكرتنا على معايير التحكيم» للحصول على تقييم مبدئي.`)}</div></div>`;
+
+  const renderConv = () => {
+    const msgs = all.filter(m => m.conversation_id === currentConv);
+    log.innerHTML = msgs.length ? msgs.map(msgHtml).join("") : welcome();
+    log.scrollTop = log.scrollHeight;
+  };
+  const fillConvs = () => {
+    const convs = [];
+    all.forEach(m => { if(!convs.find(c => c.id === m.conversation_id)) convs.push({ id: m.conversation_id, first: null, at: m.created_at }); });
+    convs.forEach(c => { const q = all.find(m => m.conversation_id === c.id && m.role === "user"); c.first = q ? q.content : "محادثة"; });
+    convs.reverse();
+    if(currentConv && !convs.find(c => c.id === currentConv)) convs.unshift({ id: currentConv, first: "محادثة جديدة", at: new Date().toISOString() });
+    convSel.innerHTML = convs.map(c => `<option value="${c.id}">${esc((c.first||"").slice(0,42))}${(c.first||"").length > 42 ? "…" : ""}</option>`).join("");
+    convSel.value = currentConv || "";
+    convSel.style.display = convs.length > 1 ? "" : "none";
   };
 
-  const { data: hist } = await sb.from("ai_advisor_messages").select("role, content, created_at")
-    .eq("team_id", membership.team_id).order("created_at", { ascending: true }).limit(80);
-  log.innerHTML = "";
-  if(!(hist||[]).length){
-    addMsg("assistant", `مرحبًا بفريق **${membership.teams?.team_name || ""}**\nأنا المرشد الذكي لهاكثون السيرة النبوية. يسرّني أن أعينكم في تطوير مشروعكم؛ اسألوا عن أي جانب منه، أو اضغطوا «قيّم فكرتنا على معايير التحكيم» للحصول على تقييم مبدئي.`);
-  } else hist.forEach(m => addMsg(m.role, m.content));
+  // التحميل الأولي: الرسائل، أسماء الأعضاء، تقييماتي، والعدّاد
+  const [msgsRes, membersRes, ratingsRes, limRes, todayRes] = await Promise.all([
+    sb.from("ai_advisor_messages").select("id, role, content, created_at, conversation_id, user_id, verification, sources_count")
+      .eq("team_id", teamId).order("created_at", { ascending: true }).limit(400),
+    sb.from("team_members").select("user_id, profiles(full_name)").eq("team_id", teamId),
+    sb.from("ai_advisor_feedback").select("message_id, rating").eq("user_id", currentUser?.id || ""),
+    sb.from("platform_settings").select("value").eq("key", "ai_advisor_daily_limit").maybeSingle(),
+    sb.from("ai_advisor_messages").select("id", { count: "exact", head: true }).eq("team_id", teamId).eq("role", "user").gte("created_at", riyadhDayStart()),
+  ]);
+  all = msgsRes.data || [];
+  (membersRes.data || []).forEach(x => { names[x.user_id] = x.profiles?.full_name || ""; });
+  (ratingsRes.data || []).forEach(x => { myRatings[x.message_id] = x.rating; });
+  const limit = parseInt(limRes.data?.value || "30", 10) || 30;
+  setRemaining(Math.max(0, limit - (todayRes.count || 0)), limit);
+  currentConv = all.length ? all[all.length - 1].conversation_id : null;
+  fillConvs(); renderConv();
 
-  let busy = false;
+  convSel.onchange = () => { currentConv = convSel.value; renderConv(); };
+  document.getElementById("ai-new").onclick = () => {
+    if(busy) return;
+    currentConv = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    fillConvs(); renderConv(); document.getElementById("ai-q").focus();
+  };
+
+  // أزرار النسخ والتقييم
+  log.onclick = async (e) => {
+    const btn = e.target.closest(".ai-act"); if(!btn) return;
+    const wrap = btn.closest(".ai-actions"); const id = wrap?.dataset.id; if(!id) return;
+    const m = all.find(x => x.id === id);
+    if(btn.dataset.act === "copy"){
+      const plain = (m?.content || "").replace(/\*\*/g, "");
+      try { await navigator.clipboard.writeText(plain); btn.textContent = "نُسخ ✓"; setTimeout(() => btn.textContent = "نسخ", 1500); } catch {}
+      return;
+    }
+    if(btn.dataset.act === "up"){ await rate(id, 1); return; }
+    if(btn.dataset.act === "down"){
+      if(wrap.nextElementSibling?.classList.contains("ai-fb")) { wrap.nextElementSibling.remove(); return; }
+      wrap.insertAdjacentHTML("afterend", `<div class="ai-fb">
+        <div class="ai-fb-reasons">${AI_DISLIKE_REASONS.map(r => `<label><input type="radio" name="fb-${id}" value="${r}"> ${r}</label>`).join("")}</div>
+        <textarea placeholder="ملاحظة (اختياري)" maxlength="1000"></textarea>
+        <button class="btn btn-primary btn-sm" style="width:auto">إرسال التقييم</button></div>`);
+      const fb = wrap.nextElementSibling;
+      fb.querySelector("button").onclick = async () => {
+        const reason = fb.querySelector("input:checked")?.value || null;
+        const note = fb.querySelector("textarea").value;
+        if(await rate(id, -1, reason, note)) fb.innerHTML = `<span style="font-size:12px;color:var(--muted)">شكرًا، وصل تقييمكم لفريق الإدارة.</span>`;
+      };
+    }
+  };
+  async function rate(id, rating, reason, note){
+    const { data, error } = await sb.rpc("ai_advisor_rate", { p_message_id: id, p_rating: rating, p_reason: reason || null, p_note: note || null });
+    if(error || !data?.success){
+      const w0 = log.querySelector(`.ai-actions[data-id="${id}"]`);
+      if(w0 && !w0.querySelector(".ai-err")) w0.insertAdjacentHTML("beforeend", `<span class="ai-err">${esc((data && data.error) || "تعذّر حفظ التقييم")}</span>`);
+      return false;
+    }
+    myRatings[id] = rating;
+    const w = log.querySelector(`.ai-actions[data-id="${id}"]`);
+    if(w){ w.querySelector('[data-act="up"]').classList.toggle("on", rating === 1); w.querySelector('[data-act="down"]').classList.toggle("on", rating === -1); }
+    return true;
+  }
+
+  // الإرسال مع بثّ الرد
+  const STATUS = { thinking: "المرشد يفكّر…", searching: "🔎 يبحث في المصادر الموثوقة…", writing: "✍️ يصيغ الرد…" };
   const send = async (message, mode) => {
     if(busy) return;
     if(mode !== "evaluate" && !message.trim()) return;
     busy = true;
     const btn = document.getElementById("ai-send"); btn.disabled = true;
-    addMsg("user", mode === "evaluate" ? "قيّم فكرتنا على معايير التحكيم" : message);
+    if(!currentConv) currentConv = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    if(log.querySelector(".ai-msg.assistant:only-child") && !all.some(m => m.conversation_id === currentConv)) log.innerHTML = "";
+    const userMsg = { role: "user", content: mode === "evaluate" ? "قيّموا فكرتنا على معايير التحكيم" : message, user_id: currentUser?.id, conversation_id: currentConv, created_at: new Date().toISOString() };
+    log.insertAdjacentHTML("beforeend", msgHtml(userMsg));
     document.getElementById("ai-q").value = "";
-    const typing = document.createElement("div"); typing.className = "ai-typing"; typing.textContent = "المرشد يكتب…";
-    log.appendChild(typing); log.scrollTop = log.scrollHeight;
+    log.insertAdjacentHTML("beforeend", `<div class="ai-msg assistant streaming"><div class="ai-status">${STATUS.thinking}</div><div class="ai-body"></div></div>`);
+    const bubble = log.lastElementChild, statusEl = bubble.querySelector(".ai-status"), bodyEl = bubble.querySelector(".ai-body");
+    log.scrollTop = log.scrollHeight;
+    let text = "", finished = false;
+    const fail = (msg) => { statusEl.remove(); bodyEl.innerHTML = (text ? aiMd(text) + "<br>" : "") + `<span class="ai-err">⚠️ ${esc(msg)}</span>`; bubble.classList.remove("streaming"); };
     try{
       const { data: { session } } = await sb.auth.getSession();
       const r = await fetch(`${SUPABASE_URL}/functions/v1/ai-advisor`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${session?.access_token || ""}`, "apikey": SUPABASE_ANON_KEY },
-        body: JSON.stringify({ message, mode })
+        body: JSON.stringify({ message, mode, conversation_id: currentConv })
       });
-      const out = await r.json().catch(() => ({}));
-      typing.remove();
-      if(!r.ok || out.error){
-        addMsg("assistant", "⚠️ " + (out.error || "تعذّر الوصول للمرشد الآن، حاولوا بعد قليل"));
+      if(!r.ok || !(r.headers.get("content-type") || "").includes("event-stream")){
+        const out = await r.json().catch(() => ({}));
+        fail(out.error || "تعذّر الوصول للمرشد الآن، يُرجى المحاولة بعد قليل");
+        if(out.remaining === 0) setRemaining(0, limit);
       } else {
-        addMsg("assistant", out.reply);
-        if(out.limit) document.getElementById("ai-remaining").textContent = `المتبقي لفريقكم اليوم: ${out.remaining} من ${out.limit} سؤالًا`;
+        const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+        while(true){
+          const { value, done } = await reader.read(); if(done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while((i = buf.indexOf("\n\n")) >= 0){
+            const line = buf.slice(0, i).split("\n").find(l => l.startsWith("data:")); buf = buf.slice(i + 2);
+            if(!line) continue;
+            let ev; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            if(ev.type === "status"){
+              statusEl.textContent = (STATUS[ev.value] || STATUS.thinking) + (ev.query ? ` «${ev.query}»` : "");
+              if(ev.conversation_id) currentConv = ev.conversation_id;
+            } else if(ev.type === "delta"){
+              text += ev.text; statusEl.textContent = STATUS.writing;
+              bodyEl.innerHTML = aiMd(text); log.scrollTop = log.scrollHeight;
+            } else if(ev.type === "error"){
+              fail(ev.error); finished = true;
+            } else if(ev.type === "done"){
+              finished = true;
+              const m = { id: ev.message_id, role: "assistant", content: ev.reply, verification: ev.verification, sources_count: ev.sources, conversation_id: ev.conversation_id, created_at: new Date().toISOString() };
+              userMsg.conversation_id = ev.conversation_id; currentConv = ev.conversation_id;
+              all.push(userMsg, m);
+              bubble.outerHTML = msgHtml(m);
+              setRemaining(ev.remaining, ev.limit);
+              fillConvs();
+            }
+          }
+        }
+        if(!finished) fail("انقطع الاتصال قبل اكتمال الرد، يُرجى المحاولة مرة أخرى");
       }
     }catch(e){
-      typing.remove();
-      addMsg("assistant", "⚠️ تعذّر الاتصال، تحققوا من الإنترنت وحاولوا مجددًا");
+      fail("تعذّر الاتصال، تحققوا من الإنترنت وحاولوا مجددًا");
     }
+    log.scrollTop = log.scrollHeight;
     busy = false; btn.disabled = false;
   };
   document.getElementById("ai-send").onclick = () => send(document.getElementById("ai-q").value, "chat");

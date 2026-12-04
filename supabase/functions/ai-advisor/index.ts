@@ -8,8 +8,10 @@
 // - أداة البحث على الويب مقصورة على مصادر حديثية وقرآنية وعلمية معروفة
 //   للتحقق الفعلي من الأحاديث والآيات؛ الروابط تُستخرج من نتائج البحث نفسها
 //   ولا يكتبها النموذج من عنده. إن تعذّرت الأداة يعمل دونها مع تصريح بذلك.
+// الإصدار 2: بثّ الرد أثناء كتابته (SSE) مع حالات «يبحث/يكتب»، تخزين مؤقت للتعليمات
+//   (prompt caching)، محادثات متعددة لكل فريق، وتصنيف التوثيق لكل رد.
 // الأسرار: ANTHROPIC_API_KEY (واختياريًا ANTHROPIC_MODEL، AI_ADVISOR_WEB_SEARCH=off)
-// الإعدادات: platform_settings.ai_advisor_enabled / ai_advisor_daily_limit
+// الإعدادات: platform_settings.ai_advisor_enabled / ai_advisor_daily_limit / ai_advisor_web_search
 // ============================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -147,25 +149,71 @@ function extract(out: any) {
   return { text, sources: [...seen.entries()].map(([url, title]) => ({ url, title })), searched };
 }
 
-async function callClaude(system: any[], messages: any[], maxTokens: number, withSearch: boolean) {
-  const body: any = { model: MODEL, max_tokens: maxTokens, system, messages };
-  if (withSearch) {
-    body.tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 4, allowed_domains: VERIFY_DOMAINS }];
-  }
-  let msgs = messages;
-  for (let i = 0; i < 3; i++) {
-    const resp = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ ...body, messages: msgs }),
-    });
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HADITH_HINT = /(رواه|أخرجه|صحيح البخاري|صحيح مسلم|متفق عليه|سنن |مسند |الحديث|حديث)/;
+
+// قراءة بثّ Claude (SSE) وإعادة بناء كتل المحتوى، مع تمرير الأحداث للمشارك
+async function streamClaude(body: any, emit: (ev: any) => void) {
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ ...body, stream: true }),
+  });
+  if (!resp.ok || !resp.body) {
     const out = await resp.json().catch(() => ({}));
-    if (!resp.ok) return { ok: false, status: resp.status, out };
-    // البحث الطويل قد يتوقف مؤقتًا (pause_turn): نكمل من حيث توقف
-    if (out.stop_reason === "pause_turn") { msgs = [...messages, { role: "assistant", content: out.content }]; continue; }
-    return { ok: true, status: 200, out };
+    return { ok: false, status: resp.status, out };
   }
-  return { ok: false, status: 504, out: { error: "pause loop" } };
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  const blocks: any[] = [];
+  const partial: Record<number, string> = {};
+  let usage: any = {}; let stop = ""; let streamErr: any = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
+      const line = chunk.split("\n").find((l) => l.startsWith("data:"));
+      if (!line) continue;
+      let ev: any; try { ev = JSON.parse(line.slice(5).trim()); } catch { continue; }
+      switch (ev.type) {
+        case "message_start": usage = { ...(ev.message?.usage || {}) }; break;
+        case "content_block_start": {
+          const b = { ...ev.content_block };
+          if (b.type === "text") { b.text = b.text || ""; b.citations = b.citations || []; }
+          if (b.type === "server_tool_use") { partial[ev.index] = ""; emit({ type: "status", value: "searching" }); }
+          if (b.type === "web_search_tool_result") emit({ type: "status", value: "writing" });
+          blocks[ev.index] = b; break;
+        }
+        case "content_block_delta": {
+          const b = blocks[ev.index]; const d = ev.delta || {};
+          if (d.type === "text_delta" && b) { b.text += d.text; emit({ type: "delta", text: d.text }); }
+          else if (d.type === "citations_delta" && b) { (b.citations ||= []).push(d.citation); }
+          else if (d.type === "input_json_delta") { partial[ev.index] = (partial[ev.index] || "") + (d.partial_json || ""); }
+          break;
+        }
+        case "content_block_stop": {
+          const b = blocks[ev.index];
+          if (b?.type === "server_tool_use") {
+            try { b.input = JSON.parse(partial[ev.index] || "{}"); } catch { b.input = {}; }
+            if (b.input?.query) emit({ type: "status", value: "searching", query: String(b.input.query).slice(0, 120) });
+          }
+          break;
+        }
+        case "message_delta":
+          if (ev.delta?.stop_reason) stop = ev.delta.stop_reason;
+          if (ev.usage) usage = { ...usage, ...ev.usage };
+          break;
+        case "error": streamErr = ev.error; break;
+      }
+    }
+  }
+  if (streamErr) return { ok: false, status: 529, out: streamErr };
+  return { ok: true, status: 200, out: { content: blocks.filter(Boolean), usage, stop_reason: stop } };
 }
 
 serve(async (req) => {
@@ -184,7 +232,7 @@ serve(async (req) => {
     const userId = user.id;
 
     const { data: settings } = await admin.from("platform_settings").select("key,value")
-      .in("key", ["ai_advisor_enabled", "ai_advisor_daily_limit"]);
+      .in("key", ["ai_advisor_enabled", "ai_advisor_daily_limit", "ai_advisor_web_search"]);
     const S = Object.fromEntries((settings || []).map((r: any) => [r.key, r.value]));
     if (String(S.ai_advisor_enabled ?? "true") !== "true") {
       return json({ error: "المرشد الذكي متوقف حاليًا من قِبل الإدارة" }, 403);
@@ -195,6 +243,12 @@ serve(async (req) => {
     const { data: tm } = await admin.from("team_members").select("team_id").eq("user_id", userId).limit(1).maybeSingle();
     if (!tm?.team_id) return json({ error: "المرشد الذكي متاح لأعضاء الفرق فقط" }, 403);
     const teamId: string = tm.team_id;
+
+    // المحادثة: معرّف من المتصفح أو جديد؛ ولا يُقبل معرّف يخص فريقًا آخر
+    let conversationId: string = UUID_RE.test(String(body?.conversation_id || "")) ? String(body.conversation_id) : crypto.randomUUID();
+    const { data: foreign } = await admin.from("ai_advisor_messages").select("id")
+      .eq("conversation_id", conversationId).neq("team_id", teamId).limit(1);
+    if (foreign && foreign.length) conversationId = crypto.randomUUID();
 
     const mode = body?.mode === "evaluate" ? "evaluate" : "chat";
     let question = String(body?.message || "").trim();
@@ -223,12 +277,12 @@ serve(async (req) => {
     const customDefs: Record<string, string> = {};
     (defs || []).forEach((d: any) => { if (d?.field_key) customDefs[d.field_key] = d.label_ar || d.field_key; });
 
-    // سجل المحادثة (للفريق نفسه فقط)
+    // سجل هذه المحادثة فقط
     const messages: { role: string; content: any }[] = [];
     const { data: hist } = await admin.from("ai_advisor_messages").select("role, content")
-      .eq("team_id", teamId).order("created_at", { ascending: false }).limit(HISTORY_TURNS);
-    const history: any[] = (hist || []).reverse();
-    for (const m of history) {
+      .eq("team_id", teamId).eq("conversation_id", conversationId)
+      .order("created_at", { ascending: false }).limit(HISTORY_TURNS);
+    for (const m of (hist || []).reverse()) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!messages.length && m.role !== "user") continue;
       const content = m.role === "user" ? wrapUser(String(m.content)) : String(m.content);
@@ -241,42 +295,74 @@ serve(async (req) => {
 
     const general = generalPrompt({ team, track: (team as any)?.tracks, submission: sub, criteria: criteria || [], customDefs });
     const maxTokens = mode === "evaluate" ? 2200 : 1600;
+    const searchSetting = WEB_SEARCH_ON && String(S.ai_advisor_web_search ?? "true") === "true";
 
-    let searchUsed = WEB_SEARCH_ON;
-    let r = await callClaude([{ type: "text", text: general }, { type: "text", text: scholarlyPrompt(searchUsed) }], messages, maxTokens, searchUsed);
-    if (!r.ok && searchUsed && r.status === 400) {
-      // أداة البحث غير مفعّلة للحساب أو غير مدعومة: نكمل بلا بحث مع تصريح بذلك في التعليمات
-      console.error("web search unavailable, falling back:", JSON.stringify(r.out).slice(0, 300));
-      searchUsed = false;
-      r = await callClaude([{ type: "text", text: general }, { type: "text", text: scholarlyPrompt(false) }], messages, maxTokens, false);
-    }
-    if (!r.ok) {
-      console.error("anthropic error", r.status, JSON.stringify(r.out).slice(0, 500));
-      const busy = r.status === 429 || r.status === 529 || r.status >= 500;
-      return json({ error: busy ? "المرشد مشغول الآن، يُرجى المحاولة بعد دقيقة" : "تعذّر الحصول على رد من المرشد" }, 502);
-    }
+    // التعليمات الثابتة أولًا ثم سياق الفريق، وكلاهما قابل للتخزين المؤقت
+    const sys = (withSearch: boolean) => [
+      { type: "text", text: scholarlyPrompt(withSearch), cache_control: { type: "ephemeral" } },
+      { type: "text", text: general, cache_control: { type: "ephemeral" } },
+    ];
+    const tools = [{ type: "web_search_20250305", name: "web_search", max_uses: 4, allowed_domains: VERIFY_DOMAINS }];
 
-    const { text, sources, searched } = extract(r.out);
-    let reply = text || "عذرًا، لم أتمكن من صياغة رد. يُرجى إعادة صياغة السؤال.";
-    if (sources.length) {
-      reply += "\n\n**المصادر التي رُجع إليها:**\n" + sources.slice(0, 8).map((s) => `- [${s.title.replace(/[\[\]]/g, "")}](${s.url})`).join("\n");
-    }
+    const enc = new TextEncoder();
+    const stream = new ReadableStream({
+      async start(controller) {
+        const emit = (ev: any) => { try { controller.enqueue(enc.encode(`data: ${JSON.stringify(ev)}\n\n`)); } catch { /* closed */ } };
+        try {
+          emit({ type: "status", value: "thinking", conversation_id: conversationId });
+          let searchUsed = searchSetting;
+          let base: any = { model: MODEL, max_tokens: maxTokens, system: sys(searchUsed), messages, ...(searchUsed ? { tools } : {}) };
+          let r: any = await streamClaude(base, emit);
+          if (!r.ok && searchUsed && r.status === 400) {
+            console.error("web search unavailable, falling back:", JSON.stringify(r.out).slice(0, 300));
+            searchUsed = false;
+            base = { model: MODEL, max_tokens: maxTokens, system: sys(false), messages };
+            r = await streamClaude(base, emit);
+          }
+          // متابعة البحث الطويل (pause_turn)
+          let content: any[] = r.ok ? r.out.content : [];
+          let usage: any = r.ok ? r.out.usage : {};
+          for (let i = 0; r.ok && r.out.stop_reason === "pause_turn" && i < 2; i++) {
+            r = await streamClaude({ ...base, messages: [...messages, { role: "assistant", content }] }, emit);
+            if (r.ok) { content = [...content, ...r.out.content]; usage = r.out.usage; }
+          }
+          if (!r.ok) {
+            console.error("anthropic error", r.status, JSON.stringify(r.out).slice(0, 500));
+            const busy = r.status === 429 || r.status === 529 || r.status >= 500;
+            emit({ type: "error", error: busy ? "المرشد مشغول الآن، يُرجى المحاولة بعد دقيقة" : "تعذّر الحصول على رد من المرشد" });
+            controller.close(); return;
+          }
 
-    {
-      const t0 = Date.now();
-      await admin.from("ai_advisor_messages").insert([
-        { team_id: teamId, user_id: userId, role: "user", mode, created_at: new Date(t0).toISOString(),
-          content: mode === "evaluate" ? "قيّموا فكرتنا على معايير التحكيم" : question },
-        { team_id: teamId, user_id: null, role: "assistant", mode, content: reply, created_at: new Date(t0 + 5).toISOString(),
-          tokens_in: r.out.usage?.input_tokens ?? null, tokens_out: r.out.usage?.output_tokens ?? null },
-      ]);
-    }
+          const { text, sources, searched } = extract({ content });
+          let reply = text || "عذرًا، لم أتمكن من صياغة رد. يُرجى إعادة صياغة السؤال.";
+          const src = sources.slice(0, 8);
+          if (src.length) {
+            reply += "\n\n**المصادر التي رُجع إليها:**\n" + src.map((s) => `- [${s.title.replace(/[\[\]]/g, "")}](${s.url})`).join("\n");
+          }
+          const verification = src.length ? "verified" : (HADITH_HINT.test(text) ? "unverified" : null);
 
-    console.log("advisor_call", JSON.stringify({ team: teamId, mode, search_available: searchUsed, searches: searched, sources: sources.length, usage: r.out.usage }));
-    return json({
-      reply, remaining: Math.max(0, dailyLimit - usedToday - 1), limit: dailyLimit,
-      verified_sources: sources.length, searches: searched, search_available: searchUsed,
+          const t0 = Date.now();
+          const { data: saved } = await admin.from("ai_advisor_messages").insert([
+            { team_id: teamId, user_id: userId, role: "user", mode, conversation_id: conversationId, created_at: new Date(t0).toISOString(),
+              content: mode === "evaluate" ? "قيّموا فكرتنا على معايير التحكيم" : question },
+            { team_id: teamId, user_id: null, role: "assistant", mode, conversation_id: conversationId, content: reply,
+              created_at: new Date(t0 + 5).toISOString(), sources_count: src.length, verification,
+              tokens_in: usage?.input_tokens ?? null, tokens_out: usage?.output_tokens ?? null,
+              cache_read: usage?.cache_read_input_tokens ?? null, cache_write: usage?.cache_creation_input_tokens ?? null },
+          ]).select("id, role");
+          const assistantId = (saved || []).find((x: any) => x.role === "assistant")?.id || null;
+
+          console.log("advisor_call", JSON.stringify({ team: teamId, mode, search_available: searchUsed, searches: searched, sources: src.length, usage }));
+          emit({ type: "done", reply, message_id: assistantId, conversation_id: conversationId, verification,
+                 sources: src.length, remaining: Math.max(0, dailyLimit - usedToday - 1), limit: dailyLimit });
+        } catch (e) {
+          console.error("ai-advisor stream error", e);
+          emit({ type: "error", error: "حدث خطأ غير متوقع، يُرجى المحاولة مرة أخرى" });
+        }
+        try { controller.close(); } catch { /* */ }
+      },
     });
+    return new Response(stream, { headers: { ...CORS, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" } });
   } catch (e) {
     console.error("ai-advisor error", e);
     return json({ error: "حدث خطأ غير متوقع، يُرجى المحاولة مرة أخرى" }, 500);

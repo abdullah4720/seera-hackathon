@@ -412,6 +412,7 @@
       <div class="nav-group-body" id="program-group">
         <a data-page="prep"><i data-lucide="graduation-cap"></i> الجلسات والفعاليات</a>
         <a data-page="mentorship"><i data-lucide="compass"></i> إدارة الإرشاد</a>
+        <a data-page="aiAdvisor"><i data-lucide="sparkles"></i> المرشد الذكي</a>
         <a data-page="judging"><i data-lucide="scale"></i> التحكيم</a>
         <a href="./scan.html" target="_blank" style="opacity:.9"><i data-lucide="qr-code"></i> تسجيل الحضور (مسح QR)</a>
         <a data-page="deliverables"><i data-lucide="upload"></i> التسليمات المطلوبة</a>
@@ -835,6 +836,7 @@ function navigateTo(page){
     importTeams: renderImportTeams,
     prep: renderPrep,
     mentorship: renderMentorshipAdmin,
+    aiAdvisor: renderAiAdvisorAdmin,
     announcements: renderAnnouncements,
     judging: renderJudging,
         certificates: renderCertificates,
@@ -3526,6 +3528,237 @@ async function cancelMentorBooking(bookingId){
 }
 
 /* ---------------- إعدادات التوجيه ---------------- */
+/* ============================================================
+   المرشد الذكي: الإعدادات، المحادثات، التقييمات، الأسئلة الشائعة
+   ============================================================ */
+let aiAdvTab = "overview";
+async function renderAiAdvisorAdmin(){
+  const main = document.getElementById("main-content");
+  main.innerHTML = `
+    <div class="page-header"><div><h1>المرشد الذكي</h1>
+      <p>إعدادات المرشد، ومتابعة محادثات الفرق وتقييماتها لضمان جودة الإرشاد</p></div></div>
+    <div class="dash-tabs" id="aiadv-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
+      ${[["overview","نظرة عامة"],["convs","المحادثات"],["feedback","التقييمات والمراجعة"],["faq","الأسئلة الشائعة"]].map(([k,l]) =>
+        `<button class="btn ${aiAdvTab===k?'btn-primary':'btn-outline'} btn-sm" style="width:auto" data-t="${k}">${l}</button>`).join("")}
+    </div>
+    <div id="aiadv-body"><div class="card"><p class="hint">جارٍ التحميل…</p></div></div>`;
+  document.getElementById("aiadv-tabs").onclick = (e) => {
+    const b = e.target.closest("button[data-t]"); if(!b) return;
+    aiAdvTab = b.dataset.t; renderAiAdvisorAdmin();
+  };
+  ({ overview: aiAdvOverview, convs: aiAdvConvs, feedback: aiAdvFeedback, faq: aiAdvFaq })[aiAdvTab]();
+}
+const aiStat = (v, l, color) => `<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 16px;min-width:130px;flex:1">
+  <div style="font-size:22px;font-weight:800;${color ? `color:${color}` : ""}">${v}</div><div style="font-size:12px;color:var(--muted)">${l}</div></div>`;
+async function aiAdvOverview(){
+  const body = document.getElementById("aiadv-body");
+  const [{ data: rows }, { data: st, error }] = await Promise.all([
+    sb.from("platform_settings").select("key,value").in("key", ["ai_advisor_enabled","ai_advisor_daily_limit","ai_advisor_web_search"]),
+    sb.rpc("ai_advisor_overview"),
+  ]);
+  const S = Object.fromEntries((rows||[]).map(r => [r.key, r.value]));
+  const on = String(S.ai_advisor_enabled ?? "true") === "true", web = String(S.ai_advisor_web_search ?? "true") === "true";
+  const d = st || {};
+  const answered = (d.verified||0) + (d.unverified||0);
+  const fbTotal = (d.likes||0) + (d.dislikes||0);
+  const k = n => n >= 1000 ? (n/1000).toFixed(n >= 100000 ? 0 : 1) + "K" : String(n||0);
+  const cacheShare = (d.tokens_in||0) + (d.cache_read||0) + (d.cache_write||0) > 0
+    ? Math.round(100 * (d.cache_read||0) / ((d.tokens_in||0) + (d.cache_read||0) + (d.cache_write||0))) : 0;
+  body.innerHTML = `
+    <div class="card">
+      <h3 style="margin:0 0 12px">الإعدادات</h3>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ai-enabled" ${on ? "checked" : ""}> المرشد مفعّل للفرق</label>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ai-web" ${web ? "checked" : ""}> التحقق بالبحث في المصادر الموثوقة</label>
+        <div class="field" style="margin:0;max-width:200px"><label>حد الأسئلة يوميًا لكل فريق</label>
+          <input type="number" id="ai-limit" min="1" max="500" value="${esc(S.ai_advisor_daily_limit || "30")}"></div>
+        <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveAiAdvisorSettings()">حفظ</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">إيقاف التحقق بالبحث يُسرّع الردود ويخفض التكلفة، لكن المرشد يصرّح حينها بأن مراجعه غير متحقَّق منها.</p>
+    </div>
+    ${error ? `<div class="card"><p class="hint">تعذّر تحميل المؤشرات: ${esc(error.message)}</p></div>` : `
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      ${aiStat(d.teams_used||0, "فريق استخدم المرشد")}${aiStat(d.today||0, "سؤال اليوم")}${aiStat(d.questions||0, "سؤال إجمالًا")}
+      ${aiStat(d.conversations||0, "محادثة")}${aiStat(d.evaluations||0, "تقييم مبدئي للمشاريع")}
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      ${aiStat(d.verified||0, "رد موثّق بمصادر", "#0F7B6C")}${aiStat(d.unverified||0, "رد فيه نص شرعي غير متحقَّق", "#B45309")}
+      ${aiStat(`👍 ${d.likes||0} · 👎 ${d.dislikes||0}`, "تقييمات الفرق للردود")}${aiStat(d.pending_review||0, "تقييم سلبي ينتظر المراجعة", (d.pending_review ? "#B91C1C" : ""))}
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      ${aiStat(k(d.tokens_in), "توكنز إدخال (غير مخزّنة)")}${aiStat(k(d.cache_read), "توكنز مقروءة من التخزين المؤقت")}
+      ${aiStat(k(d.cache_write), "توكنز كُتبت للتخزين المؤقت")}${aiStat(k(d.tokens_out), "توكنز الردود")}${aiStat(cacheShare + "%", "نسبة الإدخال من التخزين المؤقت")}
+    </div>
+    <p class="hint" style="margin-top:8px">التكلفة الفعلية بالريال/الدولار تظهر في حساب Anthropic (Console ← Usage)؛ المقروء من التخزين المؤقت يُحتسب بنحو عُشر سعر الإدخال العادي.</p>`}`;
+}
+async function saveAiAdvisorSettings(){
+  const on = document.getElementById("ai-enabled").checked;
+  const web = document.getElementById("ai-web").checked;
+  const lim = Math.max(1, Math.min(500, parseInt(document.getElementById("ai-limit").value, 10) || 30));
+  const { error } = await sb.from("platform_settings").upsert([
+    { key: "ai_advisor_enabled", value: on ? "true" : "false" },
+    { key: "ai_advisor_web_search", value: web ? "true" : "false" },
+    { key: "ai_advisor_daily_limit", value: String(lim) }], { onConflict: "key" });
+  if(error) return showToast("خطأ: " + error.message, true);
+  logActivity("إعدادات المرشد الذكي", "platform_settings", null, { enabled: on, web_search: web, limit: lim });
+  showToast("حُفظت إعدادات المرشد الذكي");
+}
+let aiTeamsCache = [];
+async function aiAdvConvs(){
+  const body = document.getElementById("aiadv-body");
+  const { data, error } = await sb.rpc("ai_advisor_teams");
+  if(error){ body.innerHTML = `<div class="card"><p class="hint">خطأ: ${esc(error.message)}</p></div>`; return; }
+  aiTeamsCache = data || [];
+  if(!aiTeamsCache.length){ body.innerHTML = `<div class="card"><div class="empty-state">لم يستخدم أي فريق المرشد بعد</div></div>`; return; }
+  const tracks = [...new Set(aiTeamsCache.map(t => t.track).filter(Boolean))];
+  body.innerHTML = `
+    <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div class="field" style="margin:0;flex:1;min-width:200px"><label>بحث برقم المشروع أو اسم الفريق</label><input id="aic-q" oninput="aiAdvDrawTeams()"></div>
+      <div class="field" style="margin:0;min-width:180px"><label>المسار</label><select id="aic-track" onchange="aiAdvDrawTeams()"><option value="">الكل</option>${tracks.map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
+    </div>
+    <div class="card" style="padding:0;overflow:auto"><table style="margin:0"><thead><tr>
+      <th>الفريق</th><th>المسار</th><th>الأسئلة</th><th>المحادثات</th><th>👎</th><th>آخر نشاط</th><th></th></tr></thead>
+      <tbody id="aic-rows"></tbody></table></div>
+    <div id="aic-view"></div>`;
+  aiAdvDrawTeams();
+}
+function aiAdvDrawTeams(){
+  const q = (document.getElementById("aic-q")?.value || "").trim().toLowerCase();
+  const tr = document.getElementById("aic-track")?.value || "";
+  const rows = aiTeamsCache.filter(t => (!tr || t.track === tr) &&
+    (!q || (t.team_code||"").toLowerCase().includes(q) || (t.team_name||"").toLowerCase().includes(q)));
+  document.getElementById("aic-rows").innerHTML = rows.map(t => `<tr>
+    <td><code class="tcode">${esc(t.team_code||"")}</code> ${esc(t.team_name||"")}</td><td style="font-size:12.5px">${esc(t.track||"—")}</td>
+    <td>${t.questions}</td><td>${t.conversations}</td><td>${t.dislikes ? `<b style="color:#B91C1C">${t.dislikes}</b>` : "0"}</td>
+    <td style="font-size:12px;white-space:nowrap">${fmtDate(t.last_at)}</td>
+    <td><button class="btn btn-outline btn-sm" style="width:auto" onclick='aiAdvOpenTeam(${jsArg(t.team_id)})'>عرض المحادثات</button></td></tr>`).join("")
+    || `<tr><td colspan="7" class="hint" style="padding:14px">لا نتائج</td></tr>`;
+}
+function aiAdvMd(text){
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return String(text||"").split("\n").map(inline).join("<br>");
+}
+async function aiAdvOpenTeam(teamId){
+  const view = document.getElementById("aic-view");
+  view.innerHTML = `<div class="card"><p class="hint">جارٍ تحميل المحادثات…</p></div>`;
+  const t = aiTeamsCache.find(x => x.team_id === teamId);
+  const [{ data: msgs }, { data: fb }, { data: mem }] = await Promise.all([
+    sb.from("ai_advisor_messages").select("id, role, content, created_at, conversation_id, user_id, mode, verification, sources_count")
+      .eq("team_id", teamId).order("created_at", { ascending: true }),
+    sb.from("ai_advisor_feedback").select("message_id, rating, reason, note, user_id").eq("team_id", teamId),
+    sb.from("team_members").select("user_id, profiles(full_name)").eq("team_id", teamId),
+  ]);
+  const names = Object.fromEntries((mem||[]).map(m => [m.user_id, m.profiles?.full_name || ""]));
+  const fbBy = {}; (fb||[]).forEach(f => (fbBy[f.message_id] ||= []).push(f));
+  const convs = []; (msgs||[]).forEach(m => { if(!convs.includes(m.conversation_id)) convs.push(m.conversation_id); });
+  view.innerHTML = `<div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0"><code class="tcode">${esc(t?.team_code||"")}</code> ${esc(t?.team_name||"")}</h3>
+      <button class="btn btn-outline btn-sm" style="width:auto" onclick="document.getElementById('aic-view').innerHTML=''">إغلاق</button></div>
+    ${convs.reverse().map((cid, i) => {
+      const list = (msgs||[]).filter(m => m.conversation_id === cid);
+      return `<details ${i === 0 ? "open" : ""} style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px">
+        <summary style="cursor:pointer;font-weight:700">محادثة ${convs.length - i} — ${fmtDate(list[0]?.created_at)} (${list.filter(m => m.role === "user").length} سؤال)</summary>
+        ${list.map(m => m.role === "user"
+          ? `<div style="margin:10px 0 4px;padding:10px 12px;background:var(--navy,#28323C);color:#fff;border-radius:10px;max-width:85%">
+               <div style="font-size:11px;opacity:.75;margin-bottom:3px">${esc(names[m.user_id] || "عضو")} · ${fmtDate(m.created_at)}${m.mode === "evaluate" ? " · 📊 تقييم" : ""}</div>${esc(m.content).replace(/\n/g,"<br>")}</div>`
+          : `<div style="margin:4px 0 10px auto;padding:10px 12px;background:#FFF8E1;border:1px solid #F1E2B3;border-radius:10px;max-width:92%;font-size:13.5px;line-height:1.8">
+               ${aiAdvMd(m.content)}
+               <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;font-size:11.5px">
+                 ${m.verification === "verified" ? `<span style="background:#E7F6EE;color:#0F7B6C;border-radius:999px;padding:2px 8px">✓ موثّق (${m.sources_count})</span>`
+                   : m.verification === "unverified" ? `<span style="background:#FEF3C7;color:#92400E;border-radius:999px;padding:2px 8px">ℹ نص شرعي غير متحقَّق</span>` : ""}
+                 ${(fbBy[m.id]||[]).map(f => `<span style="background:${f.rating === 1 ? "#E7F6EE" : "#FDE8E8"};border-radius:999px;padding:2px 8px">${f.rating === 1 ? "👍" : "👎"} ${esc(names[f.user_id]||"")}${f.reason ? " — " + esc(f.reason) : ""}${f.note ? `: ${esc(f.note)}` : ""}</span>`).join("")}
+               </div></div>`).join("")}
+      </details>`;
+    }).join("")}
+  </div>`;
+  view.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+let aiFbFilter = "pending";
+async function aiAdvFeedback(){
+  const body = document.getElementById("aiadv-body");
+  let q = sb.from("ai_advisor_feedback").select("id, message_id, team_id, user_id, rating, reason, note, created_at, reviewed_at, admin_note, teams(team_code, team_name)")
+    .order("created_at", { ascending: false }).limit(300);
+  if(aiFbFilter === "pending") q = q.eq("rating", -1).is("reviewed_at", null);
+  else if(aiFbFilter === "reviewed") q = q.eq("rating", -1).not("reviewed_at", "is", null);
+  else if(aiFbFilter === "likes") q = q.eq("rating", 1);
+  else q = q.eq("rating", -1);
+  const { data: fb, error } = await q;
+  if(error){ body.innerHTML = `<div class="card"><p class="hint">خطأ: ${esc(error.message)}</p></div>`; return; }
+  const ids = [...new Set((fb||[]).map(f => f.message_id))];
+  const { data: msgs } = ids.length ? await sb.from("ai_advisor_messages").select("id, content, conversation_id, created_at, team_id").in("id", ids) : { data: [] };
+  const byId = Object.fromEntries((msgs||[]).map(m => [m.id, m]));
+  // السؤال الذي سبق كل رد
+  const convIds = [...new Set((msgs||[]).map(m => m.conversation_id))];
+  const { data: qs } = convIds.length ? await sb.from("ai_advisor_messages").select("content, conversation_id, created_at, role").in("conversation_id", convIds).eq("role", "user") : { data: [] };
+  const questionFor = (m) => (qs||[]).filter(x => x.conversation_id === m.conversation_id && x.created_at <= m.created_at).sort((a,b) => a.created_at < b.created_at ? 1 : -1)[0]?.content || "";
+  body.innerHTML = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+      ${[["pending","👎 لم تُراجع"],["reviewed","👎 روجعت"],["dislikes","كل 👎"],["likes","👍"]].map(([k,l]) =>
+        `<button class="btn ${aiFbFilter===k?'btn-primary':'btn-outline'} btn-sm" style="width:auto" onclick="aiFbFilter='${k}';aiAdvFeedback()">${l}</button>`).join("")}
+    </div>
+    ${(fb||[]).length ? (fb||[]).map(f => { const m = byId[f.message_id] || {}; return `
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+          <div><code class="tcode">${esc(f.teams?.team_code||"")}</code> ${esc(f.teams?.team_name||"")}
+            <span style="margin-inline-start:8px">${f.rating === 1 ? "👍" : "👎"} ${esc(f.reason||"")}</span>
+            <span class="hint" style="margin-inline-start:8px">${fmtDate(f.created_at)}</span></div>
+          ${f.rating === -1 ? (f.reviewed_at ? `<span class="badge badge-green">روجع</span>` : `<span class="badge badge-red">بانتظار المراجعة</span>`) : ""}
+        </div>
+        ${f.note ? `<p style="margin:8px 0 0"><b>ملاحظة الفريق:</b> ${esc(f.note)}</p>` : ""}
+        <details style="margin-top:8px"><summary style="cursor:pointer">السؤال والرد</summary>
+          <div style="margin-top:8px;padding:8px 10px;background:#F3F4F6;border-radius:8px"><b>السؤال:</b> ${esc(questionFor(m))}</div>
+          <div style="margin-top:6px;padding:8px 10px;background:#FFF8E1;border-radius:8px;font-size:13.5px;line-height:1.8">${aiAdvMd(m.content||"")}</div>
+        </details>
+        ${f.rating === -1 ? `<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:flex-end">
+          <div class="field" style="margin:0;flex:1;min-width:220px"><label>ملاحظة الإدارة</label><input id="aifb-${f.id}" value="${esc(f.admin_note||"")}"></div>
+          ${f.reviewed_at
+            ? `<button class="btn btn-outline btn-sm" style="width:auto" onclick='aiAdvReview(${jsArg(f.id)}, false)'>إعادة فتح</button>`
+            : `<button class="btn btn-primary btn-sm" style="width:auto" onclick='aiAdvReview(${jsArg(f.id)}, true)'>تمت المراجعة</button>`}
+        </div>` : ""}
+      </div>`; }).join("") : `<div class="card"><div class="empty-state">لا توجد تقييمات في هذا التصنيف</div></div>`}`;
+}
+async function aiAdvReview(id, done){
+  const note = document.getElementById("aifb-" + id)?.value || null;
+  const { data, error } = await sb.rpc("ai_advisor_review", { p_feedback_id: id, p_note: note, p_reviewed: done });
+  if(error || !data?.success) return showToast((data && data.error) || error?.message || "تعذّر الحفظ", true);
+  showToast(done ? "سُجّلت المراجعة" : "أُعيد فتح التقييم"); aiAdvFeedback();
+}
+const AI_TOPICS = [
+  ["الأحاديث والنصوص الشرعية", /(حديث|أحاديث|آية|قرآن|صحيح|رواه|تخريج|سند)/],
+  ["أحداث السيرة والتاريخ", /(غزوة|هجرة|بدر|أحد|الخندق|مكة|المدينة|الإسراء|المعراج|السيرة|صحاب)/],
+  ["نموذج العمل والاستدامة", /(نموذج العمل|إيراد|دخل|تمويل|استدام|ربح|تكلفة|تكاليف|سعر)/],
+  ["النموذج الأولي والتقنية", /(نموذج أولي|تطبيق|منصة|برمج|تقني|ذكاء اصطناعي|واجهة|موقع|لعبة|تصميم)/],
+  ["العرض التقديمي", /(عرض|تقديم|شرائح|بيتش|pitch|إلقاء)/i],
+  ["قياس الأثر", /(أثر|مؤشر|قياس|KPI)/i],
+  ["الفكرة والمشكلة والابتكار", /(فكرة|مشكلة|ابتكار|حل|مستفيد|فئة مستهدفة)/],
+  ["تقييم المشروع", /(قيّم|تقييم|معايير)/],
+];
+async function aiAdvFaq(){
+  const body = document.getElementById("aiadv-body");
+  const { data: qs, error } = await sb.from("ai_advisor_messages").select("content, mode, created_at, teams(team_code)")
+    .eq("role", "user").order("created_at", { ascending: false }).limit(2000);
+  if(error){ body.innerHTML = `<div class="card"><p class="hint">خطأ: ${esc(error.message)}</p></div>`; return; }
+  const groups = AI_TOPICS.map(([name]) => ({ name, items: [] })); const other = { name: "أخرى", items: [] };
+  (qs||[]).forEach(q => {
+    const g = q.mode === "evaluate" ? groups[groups.length - 1] : groups.find((x, i) => AI_TOPICS[i][1].test(q.content)) || other;
+    g.items.push(q);
+  });
+  const all = [...groups, other].filter(g => g.items.length).sort((a,b) => b.items.length - a.items.length);
+  const total = (qs||[]).length || 1;
+  body.innerHTML = !all.length ? `<div class="card"><div class="empty-state">لا توجد أسئلة بعد</div></div>` : `
+    <div class="card"><p class="hint" style="margin:0 0 12px">تصنيف تقريبي آلي للأسئلة حسب كلماتها، يفيد في توجيه المرشدين البشريين والورش.</p>
+    ${all.map(g => `<details style="margin-bottom:8px">
+      <summary style="cursor:pointer;display:flex;align-items:center;gap:10px">
+        <b style="min-width:190px">${esc(g.name)}</b>
+        <span style="flex:1;height:8px;background:#F1EBD6;border-radius:99px;overflow:hidden"><span style="display:block;height:100%;width:${Math.round(100*g.items.length/total)}%;background:var(--gold,#D9A400)"></span></span>
+        <span style="min-width:70px;text-align:left">${g.items.length} (${Math.round(100*g.items.length/total)}%)</span></summary>
+      <ul style="margin:8px 0 4px;padding-inline-start:20px;font-size:13px;line-height:1.9">
+        ${g.items.slice(0, 15).map(q => `<li><code class="tcode" style="font-size:10.5px">${esc(q.teams?.team_code||"")}</code> ${esc(q.content.slice(0, 180))}</li>`).join("")}
+      </ul></details>`).join("")}</div>`;
+}
+
 async function renderMentorshipSettings(){
   const body = document.getElementById("mentorship-body");
   body.innerHTML = `<div class="card"><p class="hint">جارٍ التحميل...</p></div>`;
@@ -3541,19 +3774,11 @@ async function renderMentorshipSettings(){
   const modeLabel = mode === "admin_only" ? "توجيه من الإدارة فقط" : "حجز ذاتي من الفريق";
 
   const aiOn = String(S.ai_advisor_enabled ?? "true") === "true";
-  setTimeout(loadAiAdvisorStats, 0);
   body.innerHTML = `
-    <div class="card">
-      <h3 style="margin:0 0 6px">المرشد الذكي ✨</h3>
-      <p class="hint" style="margin:0 0 14px">مساعد بالذكاء الاصطناعي في حساب كل فريق (قسم الإرشاد ← المرشد الذكي)، يعرف مشروع الفريق ومعايير التحكيم.</p>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-        <label style="display:flex;gap:8px;align-items:center;font-weight:600">
-          <input type="checkbox" id="ai-enabled" ${aiOn ? "checked" : ""}> مفعّل للفرق</label>
-        <div class="field" style="margin:0;max-width:200px"><label>حد الأسئلة يوميًا لكل فريق</label>
-          <input type="number" id="ai-limit" min="1" max="500" value="${esc(S.ai_advisor_daily_limit || "30")}"></div>
-        <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveAiAdvisorSettings()">حفظ</button>
-      </div>
-      <div id="ai-stats" style="margin-top:14px"><p class="hint">جارٍ تحميل الإحصائيات…</p></div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div><h3 style="margin:0 0 4px">المرشد الذكي ✨</h3>
+      <p class="hint" style="margin:0">انتقلت إعداداته ومحادثاته وتقييماته إلى صفحة مستقلة.</p></div>
+      <button class="btn btn-outline btn-sm" style="width:auto" onclick="navigateTo('aiAdvisor')">فتح صفحة المرشد الذكي</button>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -3634,30 +3859,6 @@ async function renderMentorshipSettings(){
 // عدة منظّمين، كلٌّ لمسار: المنظّم يرى فرق مساره فقط بدل قائمة
 // كل الفرق.
 
-async function saveAiAdvisorSettings(){
-  const on = document.getElementById("ai-enabled").checked;
-  const lim = Math.max(1, Math.min(500, parseInt(document.getElementById("ai-limit").value, 10) || 30));
-  const { error } = await sb.from("platform_settings").upsert([
-    { key: "ai_advisor_enabled", value: on ? "true" : "false" },
-    { key: "ai_advisor_daily_limit", value: String(lim) }], { onConflict: "key" });
-  if(error) return showToast("خطأ: " + error.message, true);
-  logActivity("إعدادات المرشد الذكي", "platform_settings", null, { enabled: on, limit: lim });
-  showToast(on ? `المرشد الذكي مفعّل — ${lim} سؤالًا يوميًا لكل فريق` : "أُوقف المرشد الذكي");
-}
-async function loadAiAdvisorStats(){
-  const box = document.getElementById("ai-stats"); if(!box) return;
-  const { data, error } = await sb.rpc("ai_advisor_stats");
-  if(error || !data){ box.innerHTML = `<p class="hint">تعذّر تحميل الإحصائيات</p>`; return; }
-  const st = (v, l) => `<div style="background:var(--bg,#faf7ee);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:110px"><div style="font-size:20px;font-weight:800">${v}</div><div style="font-size:12px;color:var(--muted)">${l}</div></div>`;
-  box.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap">
-      ${st(data.teams_used, "فريق استخدمه")}${st(data.questions, "سؤال إجمالًا")}${st(data.today, "سؤال اليوم")}${st(data.evaluations, "تقييم مبدئي")}
-      ${st(Math.round(((data.tokens_in||0) + (data.tokens_out||0))/1000) + "K", "توكنز مستهلكة")}
-    </div>
-    ${(data.recent||[]).length ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">آخر الأسئلة</summary>
-      <table style="margin-top:8px"><thead><tr><th>الوقت</th><th>الفريق</th><th>السؤال</th></tr></thead><tbody>
-      ${data.recent.map(r => `<tr><td style="white-space:nowrap;font-size:12px">${fmtDate(r.created_at)}</td><td style="font-size:12px"><code>${esc(r.team_code||"")}</code> ${esc(r.team_name||"")}</td><td style="font-size:12.5px">${r.mode === "evaluate" ? "📊 " : ""}${esc(r.content)}</td></tr>`).join("")}
-      </tbody></table></details>` : ""}`;
-}
 
 async function loadFacilitatorTracks(){
   const box = document.getElementById("fac-tracks");

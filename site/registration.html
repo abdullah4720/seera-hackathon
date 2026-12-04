@@ -1691,7 +1691,7 @@ async function renderAiAdvisorTab(membership){
     .eq("team_id", membership.team_id).order("created_at", { ascending: true }).limit(80);
   log.innerHTML = "";
   if(!(hist||[]).length){
-    addMsg("assistant", `أهلًا بفريق **${membership.teams?.team_name || ""}** 👋\nأنا المرشد الذكي. اسألوني عن أي جانب في مشروعكم، أو اضغطوا «قيّم فكرتنا على معايير التحكيم» لتقييم مبدئي.`);
+    addMsg("assistant", `مرحبًا بفريق **${membership.teams?.team_name || ""}**\nأنا المرشد الذكي لهاكثون السيرة النبوية. يسرّني أن أعينكم في تطوير مشروعكم؛ اسألوا عن أي جانب منه، أو اضغطوا «قيّم فكرتنا على معايير التحكيم» للحصول على تقييم مبدئي.`);
   } else hist.forEach(m => addMsg(m.role, m.content));
 
   let busy = false;

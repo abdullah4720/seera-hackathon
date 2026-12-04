@@ -5327,7 +5327,8 @@ async function renderCommittees(){
           ? `<bdi>${assignedTeams}</bdi> من <bdi>${projectCount}</bdi> مشروعًا مسنَد`
           : `<bdi>${projectCount}</bdi> مشروعًا بانتظار الإسناد`,
         `<button class="btn ${readyComs ? "btn-primary" : "btn-outline"} btn-sm"
-           ${!readyComs ? "disabled" : ""} onclick="openAssignProjectsModal()">إسناد تلقائي</button>
+           ${!readyComs ? "disabled" : ""} onclick="openTrackDistributeModal()">توزيع حسب المسارات</button>
+         <button class="btn btn-outline btn-sm" ${!readyComs ? "disabled" : ""} onclick="openAssignProjectsModal()">إسناد تلقائي</button>
          ${assignedTeams ? `<button class="btn btn-outline btn-sm" onclick="openResetAssignments()">إعادة تعيين الإسناد</button>` : ""}`)}
 
       ${orphanTeams.size ? `
@@ -6050,6 +6051,96 @@ async function openAssignProjectsModal(){
     </div>`);
 }
 
+
+/* ---------------- توزيع حسب المسارات: لكل مسار لجانه، ثم إسناد متوازن ---------------- */
+async function openTrackDistributeModal(){
+  const [coms, teams, trs] = await Promise.all([
+    sb.from("judging_committees").select("id, name_ar, track_id, is_active, committee_members(id)").order("name_ar"),
+    sb.from("teams").select("id, track_id, submissions(id)").eq("status", "confirmed"),
+    sb.from("tracks").select("id, name_ar, display_order").eq("is_active", true).order("display_order"),
+  ]);
+  const ready = (coms.data || []).filter(c => c.is_active !== false && (c.committee_members || []).length)
+    .sort((a, b) => a.name_ar.localeCompare(b.name_ar, "ar", { numeric: true }));
+  const tracks = trs.data || [];
+  const counts = {}; (teams.data || []).filter(t => (t.submissions || []).length && t.track_id).forEach(t => counts[t.track_id] = (counts[t.track_id] || 0) + 1);
+  window._tdx = { ready, tracks, counts };
+  openModal(`
+    <h3>توزيع المشاريع حسب المسارات</h3>
+    <p class="hint" style="margin:0 0 12px">حدّد مسار كل لجنة، فتُسنَد مشاريع كل مسار للجانه فقط وبالتساوي. «اقتراح» يقسم اللجان بنسبة عدد مشاريع كل مسار.</p>
+    <div class="fit-summary" id="tdx-summary"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
+      <strong style="font-size:14px">اللجان (<bdi>${ready.length}</bdi>)</strong>
+      <button class="btn btn-outline btn-sm" style="width:auto" onclick="tdxSuggest()">اقتراح تلقائي</button>
+    </div>
+    <div style="max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:10px">
+      <table style="margin:0"><tbody>
+      ${ready.map(c => `<tr><td style="white-space:nowrap"><b>${esc(c.name_ar)}</b> <span class="hint">· ${(c.committee_members || []).length} محكّمين</span></td>
+        <td><select class="tdx-sel" data-id="${c.id}" onchange="tdxPreview()" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
+          <option value="">عامة (كل المسارات)</option>
+          ${tracks.map(t => `<option value="${t.id}" ${c.track_id === t.id ? "selected" : ""}>${esc(t.name_ar)}</option>`).join("")}
+        </select></td></tr>`).join("")}
+      </tbody></table>
+    </div>
+    <div class="field" style="margin-top:12px"><label>الجولة *</label>
+      <select id="tdx-round">${(window._rounds || []).map(r => `<option value="${r.id}">${esc(r.name_ar)}</option>`).join("")}</select></div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0 0 4px">
+      <input type="checkbox" id="tdx-replace" style="width:auto"><span>إعادة توزيع المشاريع المسنَدة سابقًا أيضًا</span></label>
+    <p class="hint" style="margin:0 0 12px">ما بدأ تحكيمه لا يُمسّ أبدًا. الترتيب داخل كل لجنة يُضبط تلقائيًا برقم المشروع.</p>
+    <div id="tdx-alert" class="alert"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" onclick="doTrackDistribute()">حفظ المسارات والتوزيع</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+    </div>`);
+  if(!ready.some(c => c.track_id)) tdxSuggest(); else tdxPreview();
+}
+function tdxSuggest(){
+  const { ready, tracks, counts } = window._tdx;
+  const ts = tracks.filter(t => counts[t.id]); const total = ts.reduce((a, t) => a + counts[t.id], 0);
+  if(!ts.length || !ready.length) return;
+  // تقسيم بأكبر باقٍ، مع لجنة واحدة على الأقل لكل مسار
+  let alloc = ts.map(t => ({ t, exact: ready.length * counts[t.id] / total }));
+  alloc.forEach(a => a.n = Math.max(1, Math.floor(a.exact)));
+  let used = alloc.reduce((a, x) => a + x.n, 0);
+  alloc.slice().sort((a, b) => (b.exact - Math.floor(b.exact)) - (a.exact - Math.floor(a.exact))).forEach(a => { if(used < ready.length){ a.n++; used++; } });
+  while(used > ready.length){ const big = alloc.filter(a => a.n > 1).sort((a, b) => b.n - a.n)[0]; if(!big) break; big.n--; used--; }
+  const seq = alloc.flatMap(a => Array(a.n).fill(a.t.id));
+  document.querySelectorAll(".tdx-sel").forEach((s, i) => s.value = seq[i] || "");
+  tdxPreview();
+}
+function tdxPreview(){
+  const { tracks, counts } = window._tdx;
+  const sel = [...document.querySelectorAll(".tdx-sel")].map(s => s.value);
+  const general = sel.filter(v => !v).length;
+  document.getElementById("tdx-summary").innerHTML = tracks.filter(t => counts[t.id]).map(t => {
+    const n = sel.filter(v => v === t.id).length;
+    const cov = n || general;
+    return `<div class="fit-row"><span>${esc(t.name_ar)} · <bdi>${counts[t.id]}</bdi> مشروعًا</span>
+      <span class="${cov ? "ok" : "no"}">${n ? `<bdi>${n}</bdi> لجان · نحو <bdi>${Math.ceil(counts[t.id] / n)}</bdi> لكل لجنة` : (general ? `من اللجان العامة (${general})` : "لا لجنة!")}</span></div>`;
+  }).join("");
+}
+async function doTrackDistribute(){
+  const alertBox = document.getElementById("tdx-alert");
+  const { tracks, counts } = window._tdx;
+  const sels = [...document.querySelectorAll(".tdx-sel")];
+  const vals = sels.map(s => s.value);
+  const orphan = tracks.filter(t => counts[t.id] && !vals.includes(t.id) && !vals.includes(""));
+  if(orphan.length){ alertBox.className = "alert alert-error"; alertBox.textContent = "مسار بلا لجنة: " + orphan.map(t => t.name_ar).join("، "); return; }
+  const roundId = document.getElementById("tdx-round").value;
+  if(!roundId){ alertBox.className = "alert alert-error"; alertBox.textContent = "اختر الجولة"; return; }
+  alertBox.className = "alert"; alertBox.textContent = "جارٍ الحفظ والتوزيع…";
+  for(const s of sels){
+    const { error } = await sb.from("judging_committees").update({ track_id: s.value || null }).eq("id", s.dataset.id);
+    if(error){ alertBox.className = "alert alert-error"; alertBox.textContent = error.message; return; }
+  }
+  const { data, error } = await sb.rpc("auto_assign_projects", { p_round_id: roundId, p_replace: document.getElementById("tdx-replace").checked });
+  if(error || !data?.success){ alertBox.className = "alert alert-error"; alertBox.textContent = data?.error || error?.message || "تعذّر التوزيع"; return; }
+  await sb.rpc("renumber_committee_order", { p_committee_id: null, p_round_id: roundId });
+  logActivity("توزيع المشاريع حسب المسارات", "judge_assignments", roundId, { assigned: data.projects_assigned });
+  closeModal();
+  showToast(`أُسنِد ${data.projects_assigned} مشروعًا حسب المسارات` + (data.skipped_scored ? ` · تُخطّي ${data.skipped_scored} بدأ تحكيمه` : ""));
+  renderCommittees();
+}
+
 async function doAutoAssignProjects(){
   const alertBox = document.getElementById("ap-alert");
   const { data, error } = await sb.rpc("auto_assign_projects", {
@@ -6268,10 +6359,12 @@ async function deleteCommittee(id, name){
 
 async function openAssignCommitteeModal(committeeId, name){
   const { data: teams } = await sb.from("teams")
-    .select("id, team_name, team_code, track_id, submissions(id)")
-    .eq("status","confirmed").order("team_name");
+    .select("id, team_name, team_code, track_id, submissions(id), judge_assignments(committee_id)")
+    .eq("status","confirmed").order("team_code");
 
   const withProject = (teams||[]).filter(t => (t.submissions||[]).length);
+  const { data: trList } = await sb.from("tracks").select("id, name_ar").eq("is_active", true).order("display_order");
+  const trName = Object.fromEntries((trList || []).map(t => [t.id, t.name_ar]));
 
   openModal(`
     <h3>إسناد «${esc(name)}» لمشاريع</h3>
@@ -6283,12 +6376,20 @@ async function openAssignCommitteeModal(committeeId, name){
       </select></div>
 
     <div class="field"><label>المشاريع</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="ac-track" onchange="acFilter()" style="flex:1;min-width:160px;padding:6px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
+          <option value="">كل المسارات</option>${(trList || []).map(t => `<option value="${t.id}">${esc(t.name_ar)}</option>`).join("")}</select>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px"><input type="checkbox" id="ac-unassigned" style="width:auto" checked onchange="acFilter()"> غير المسنَدة فقط</label>
+        <button type="button" class="btn btn-outline btn-sm" style="width:auto" onclick="document.querySelectorAll('.jp-item[data-track]:not([data-hid=\'1\']) .ac-team').forEach(c=>c.checked=true)">تحديد الظاهر</button>
+      </div>
       <div class="judge-picker">
         ${withProject.length
-          ? withProject.map(t => `<label class="jp-item">
+          ? withProject.map(t => `<label class="jp-item" data-track="${t.track_id || ""}" data-assigned="${(t.judge_assignments || []).some(a => a.committee_id) ? 1 : 0}">
               <input type="checkbox" class="ac-team" value="${t.id}">
               <span>${esc(t.team_name)}
-                ${t.team_code ? `<span class="org">${esc(t.team_code)}</span>` : ""}</span>
+                ${t.team_code ? `<span class="org">${esc(t.team_code)}</span>` : ""}
+                <span class="org">${esc(trName[t.track_id] || "")}</span>
+                ${(t.judge_assignments || []).some(a => a.committee_id) ? '<span class="org" style="color:#B45309">مسنَد</span>' : ""}</span>
             </label>`).join("")
           : '<p class="hint">لا مشاريع مقدَّمة بعد</p>'}
       </div>
@@ -6299,8 +6400,17 @@ async function openAssignCommitteeModal(committeeId, name){
       <button class="btn btn-primary" onclick="doAssignCommittee('${committeeId}')">إسناد</button>
       <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
     </div>`);
+  acFilter();
 }
 
+function acFilter(){
+  const tr = document.getElementById("ac-track").value, un = document.getElementById("ac-unassigned").checked;
+  document.querySelectorAll(".judge-picker .jp-item[data-track]").forEach(el => {
+    const hide = (tr && el.dataset.track !== tr) || (un && el.dataset.assigned === "1");
+    el.style.display = hide ? "none" : ""; el.dataset.hid = hide ? "1" : "";
+    if(hide) el.querySelector(".ac-team").checked = false;
+  });
+}
 async function doAssignCommittee(committeeId){
   const alertBox = document.getElementById("ac-alert");
   const roundId = document.getElementById("ac-round").value;

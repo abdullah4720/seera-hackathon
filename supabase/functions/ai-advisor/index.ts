@@ -155,6 +155,45 @@ function extract(out: any) {
   return { text, sources: [...seen.entries()].map(([url, title]) => ({ url, title })), searched };
 }
 
+// ---------------- تحليل الأسئلة للإدارة (لا يظهر للمشاركين) ----------------
+const ANALYSIS_MODEL = (Deno.env.get("ANTHROPIC_ANALYSIS_MODEL") || "claude-haiku-5-5").trim();
+const TOPICS = ["السيرة والحديث", "الفكرة والمشكلة", "نموذج العمل", "التقنية والبرمجة", "تجربة المستخدم والتصميم", "العرض التقديمي", "قياس الأثر", "أسئلة تنظيمية", "أخرى"];
+async function classifyQuestion(question: string, reply: string) {
+  const prompt = `صنّف سؤال فريق في هاكثون السيرة النبوية لأغراض تحليل احتياجات الفرق.
+التصنيفات المسموحة فقط: ${TOPICS.join("، ")}.
+needs_specialist = true إذا كان السؤال يحتاج مرشدًا بشريًا مختصًا (مثل التحقق من حديث لم يُتحقق منه، أو مشكلة تقنية أو تجارية عميقة، أو حكم شرعي)، وfalse إذا كفاه رد المرشد الذكي.
+أعد JSON فقط بالشكل: {"topic":"...","needs_specialist":true|false,"note":"جملة قصيرة بالعربية تصف الاحتياج"}
+
+السؤال:
+<سؤال>${question.slice(0, 1200)}</سؤال>
+
+ملخص الرد:
+<رد>${reply.slice(0, 800)}</رد>`;
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: ANALYSIS_MODEL, max_tokens: 200, messages: [{ role: "user", content: prompt }] }),
+  });
+  if (!resp.ok) { console.error("classify error", resp.status, (await resp.text()).slice(0, 300)); return null; }
+  const out = await resp.json();
+  const txt = (out?.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
+  const m = txt.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    return { topic: TOPICS.includes(j.topic) ? j.topic : "أخرى", needs_specialist: !!j.needs_specialist,
+             note: String(j.note || "").slice(0, 300) };
+  } catch { return null; }
+}
+async function analyzeAndStore(admin: any, messageId: string, teamId: string, question: string, reply: string) {
+  const c = await classifyQuestion(question, reply);
+  if (!c) return false;
+  const { error } = await admin.from("ai_advisor_analysis").upsert({ message_id: messageId, team_id: teamId, topic: c.topic,
+    needs_specialist: c.needs_specialist, need_note: c.note, model: ANALYSIS_MODEL }, { onConflict: "message_id" });
+  if (error) console.error("analysis insert", error.message);
+  return !error;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HADITH_HINT = /(رواه|أخرجه|صحيح البخاري|صحيح مسلم|متفق عليه|سنن |مسند |الحديث|حديث)/;
 
@@ -237,8 +276,30 @@ serve(async (req) => {
     if (uErr || !user) return json({ error: "انتهت الجلسة، يُرجى تسجيل الدخول من جديد" }, 401);
     const userId = user.id;
 
+    // تحليل الأسئلة السابقة (للإدارة فقط)
+    if (body?.action === "analyze_backlog") {
+      const { data: isAdmin } = await userClient.rpc("has_role", { role_key: "admin" });
+      const { data: isCoord } = await userClient.rpc("has_role", { role_key: "coordinator" });
+      if (!isAdmin && !isCoord) return json({ error: "غير مخوّل" }, 403);
+      if (!ANTHROPIC_API_KEY) return json({ error: "المرشد الذكي غير مهيأ بعد" }, 503);
+      const { data: done } = await admin.from("ai_advisor_analysis").select("message_id");
+      const doneSet = new Set((done || []).map((d: any) => d.message_id));
+      const { data: qs } = await admin.from("ai_advisor_messages").select("id, team_id, conversation_id, content, created_at, mode")
+        .eq("role", "user").order("created_at", { ascending: true }).limit(1000);
+      const todo = (qs || []).filter((q: any) => !doneSet.has(q.id)).slice(0, 40);
+      let ok = 0;
+      for (const q of todo) {
+        const { data: ans } = await admin.from("ai_advisor_messages").select("content").eq("role", "assistant")
+          .eq("conversation_id", q.conversation_id).gt("created_at", q.created_at).order("created_at").limit(1).maybeSingle();
+        const question = q.mode === "evaluate" ? "طلب تقييم مبدئي للمشروع على معايير التحكيم" : String(q.content);
+        if (await analyzeAndStore(admin, q.id, q.team_id, question, String(ans?.content || ""))) ok++;
+      }
+      const remaining = (qs || []).filter((q: any) => !doneSet.has(q.id)).length - todo.length;
+      return json({ analyzed: ok, remaining: Math.max(0, remaining) });
+    }
+
     const { data: settings } = await admin.from("platform_settings").select("key,value")
-      .in("key", ["ai_advisor_enabled", "ai_advisor_daily_limit", "ai_advisor_web_search"]);
+      .in("key", ["ai_advisor_enabled", "ai_advisor_daily_limit", "ai_advisor_web_search", "ai_advisor_analysis"]);
     const S = Object.fromEntries((settings || []).map((r: any) => [r.key, r.value]));
     if (String(S.ai_advisor_enabled ?? "true") !== "true") {
       return json({ error: "المرشد الذكي متوقف حاليًا من قِبل الإدارة" }, 403);
@@ -359,10 +420,20 @@ serve(async (req) => {
               cache_read: usage?.cache_read_input_tokens ?? null, cache_write: usage?.cache_creation_input_tokens ?? null },
           ]).select("id, role");
           const assistantId = (saved || []).find((x: any) => x.role === "assistant")?.id || null;
+          const userMsgId = (saved || []).find((x: any) => x.role === "user")?.id || null;
 
           console.log("advisor_call", JSON.stringify({ team: teamId, mode, search_available: searchUsed, searches: searched, sources: src.length, usage }));
           emit({ type: "done", reply, message_id: assistantId, conversation_id: conversationId, verification,
                  sources: src.length, remaining: Math.max(0, dailyLimit - usedToday - 1), limit: dailyLimit });
+          // التحليل بعد إغلاق البث للمشارك، فلا يؤخّره
+          if (userMsgId && String(S.ai_advisor_analysis ?? "true") === "true") {
+            const job = analyzeAndStore(admin, userMsgId, teamId, mode === "evaluate" ? "طلب تقييم مبدئي للمشروع على معايير التحكيم" : question, text)
+              .catch((e) => { console.error("analysis failed", e); return false; });
+            try { (globalThis as any).EdgeRuntime?.waitUntil?.(job); } catch { /* */ }
+            try { controller.close(); } catch { /* */ }
+            await job;
+            return;
+          }
         } catch (e) {
           console.error("ai-advisor stream error", e);
           emit({ type: "error", error: "حدث خطأ غير متوقع، يُرجى المحاولة مرة أخرى" });

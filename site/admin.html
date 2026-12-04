@@ -3538,7 +3538,7 @@ async function renderAiAdvisorAdmin(){
     <div class="page-header"><div><h1>المرشد الذكي</h1>
       <p>إعدادات المرشد، ومتابعة محادثات الفرق وتقييماتها لضمان جودة الإرشاد</p></div></div>
     <div class="dash-tabs" id="aiadv-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px">
-      ${[["overview","نظرة عامة"],["convs","المحادثات"],["feedback","التقييمات والمراجعة"],["faq","الأسئلة الشائعة"]].map(([k,l]) =>
+      ${[["overview","نظرة عامة"],["convs","المحادثات"],["feedback","التقييمات والمراجعة"],["needs","تحليل الاحتياجات"],["faq","الأسئلة الشائعة"]].map(([k,l]) =>
         `<button class="btn ${aiAdvTab===k?'btn-primary':'btn-outline'} btn-sm" style="width:auto" data-t="${k}">${l}</button>`).join("")}
     </div>
     <div id="aiadv-body"><div class="card"><p class="hint">جارٍ التحميل…</p></div></div>`;
@@ -3546,7 +3546,7 @@ async function renderAiAdvisorAdmin(){
     const b = e.target.closest("button[data-t]"); if(!b) return;
     aiAdvTab = b.dataset.t; renderAiAdvisorAdmin();
   };
-  ({ overview: aiAdvOverview, convs: aiAdvConvs, feedback: aiAdvFeedback, faq: aiAdvFaq })[aiAdvTab]();
+  ({ overview: aiAdvOverview, convs: aiAdvConvs, feedback: aiAdvFeedback, needs: aiAdvNeeds, faq: aiAdvFaq })[aiAdvTab]();
 }
 const aiStat = (v, l, color) => `<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px 16px;min-width:130px;flex:1">
   <div style="font-size:22px;font-weight:800;${color ? `color:${color}` : ""}">${v}</div><div style="font-size:12px;color:var(--muted)">${l}</div></div>`;
@@ -3735,6 +3735,125 @@ const AI_TOPICS = [
   ["الفكرة والمشكلة والابتكار", /(فكرة|مشكلة|ابتكار|حل|مستفيد|فئة مستهدفة)/],
   ["تقييم المشروع", /(قيّم|تقييم|معايير)/],
 ];
+/* ---- تحليل الاحتياجات: تصنيف آلي لكل سؤال (للإدارة فقط) ---- */
+const AI_NEED_TOPICS = ["السيرة والحديث","الفكرة والمشكلة","نموذج العمل","التقنية والبرمجة","تجربة المستخدم والتصميم","العرض التقديمي","قياس الأثر","أسئلة تنظيمية","أخرى"];
+const AI_TOPIC_MENTOR_RE = {
+  "السيرة والحديث": /(سيرة|حديث|شرع|تاريخ|عقيدة|دراسات إسلامية|سنة|فقه)/,
+  "الفكرة والمشكلة": /(ابتكار|ريادة|تفكير تصميمي|إدارة|منتج)/,
+  "نموذج العمل": /(ريادة|أعمال|استثمار|مال|تسويق|اقتصاد|نموذج)/,
+  "التقنية والبرمجة": /(تقني|برمج|حاسب|ذكاء|بيانات|هندسة|تطوير|معلومات)/,
+  "تجربة المستخدم والتصميم": /(تجربة المستخدم|تصميم|UX|UI|جرافيك)/i,
+  "العرض التقديمي": /(عرض|إلقاء|اتصال|تسويق|إعلام|ريادة)/,
+  "قياس الأثر": /(أثر|قياس|تقييم|بحث|إحصاء|اجتماع)/,
+};
+let aiNeedsCache = null, aiNeedsFilter = { topic: "", onlyNeeds: true };
+async function aiAdvNeeds(){
+  const body = document.getElementById("aiadv-body");
+  const [{ data: rows, error }, { count: totalQ }, { data: mentors }, { data: teams }] = await Promise.all([
+    sb.from("ai_advisor_analysis").select("message_id, team_id, topic, needs_specialist, need_note, created_at, teams(team_code, team_name, tracks(name_ar)), ai_advisor_messages(content)")
+      .order("created_at", { ascending: false }).limit(3000),
+    sb.from("ai_advisor_messages").select("id", { count: "exact", head: true }).eq("role", "user"),
+    sb.from("mentor_profiles").select("الاسم, التخصص, نشط, مواعيد_متاحة"),
+    sb.rpc("ai_advisor_teams"),
+  ]);
+  if(error){ body.innerHTML = `<div class="card"><p class="hint">خطأ: ${esc(error.message)}</p></div>`; return; }
+  aiTeamsCache = teams || [];
+  aiNeedsCache = { rows: rows || [], totalQ: totalQ || 0, mentors: (mentors || []).filter(m => m.نشط !== false) };
+  aiAdvDrawNeeds();
+}
+function aiAdvDrawNeeds(){
+  const body = document.getElementById("aiadv-body");
+  const { rows, totalQ, mentors } = aiNeedsCache;
+  const pending = Math.max(0, totalQ - rows.length);
+  const needs = rows.filter(r => r.needs_specialist);
+  const teamsN = new Set(rows.map(r => r.team_id)).size;
+  const teamsNeed = new Set(needs.map(r => r.team_id)).size;
+  const byTopic = AI_NEED_TOPICS.map(t => {
+    const items = rows.filter(r => r.topic === t);
+    const re = AI_TOPIC_MENTOR_RE[t];
+    const ms = re ? mentors.filter(m => re.test(m.التخصص || "")) : [];
+    return { t, n: items.length, need: items.filter(r => r.needs_specialist).length, teams: new Set(items.map(r => r.team_id)).size,
+             mentors: ms.length, slots: ms.reduce((a, m) => a + (+m.مواعيد_متاحة || 0), 0) };
+  }).filter(x => x.n).sort((a, b) => b.n - a.n);
+  const max = Math.max(1, ...byTopic.map(x => x.n));
+  const tracks = [...new Set(rows.map(r => r.teams?.tracks?.name_ar).filter(Boolean))];
+  const list = rows.filter(r => (!aiNeedsFilter.onlyNeeds || r.needs_specialist) && (!aiNeedsFilter.topic || r.topic === aiNeedsFilter.topic));
+
+  body.innerHTML = `
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <p class="hint" style="margin:0;flex:1;min-width:240px">يُصنَّف كل سؤال آليًا بعد الرد عليه: موضوعه، وهل يحتاج مرشدًا مختصًا. التحليل للإدارة فقط ولا يظهر للفرق، ويُستفاد منه في التطوير وتوزيع المرشدين والورش.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${pending ? `<button class="btn btn-primary btn-sm" style="width:auto" id="ain-back" onclick="aiAdvAnalyzeBacklog()">تحليل الأسئلة غير المحلّلة (<bdi>${pending}</bdi>)</button>` : ""}
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="aiAdvNeedsCSV()">تصدير CSV</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+      ${aiStat(rows.length, "سؤال محلَّل")}
+      ${aiStat(teamsN, "فريق")}
+      ${aiStat(`${needs.length} <span style="font-size:13px;font-weight:600">(${rows.length ? Math.round(100 * needs.length / rows.length) : 0}%)</span>`, "سؤال يحتاج مرشدًا مختصًا", "#B45309")}
+      ${aiStat(teamsNeed, "فريق لديه احتياج لمرشد مختص", "#B45309")}
+    </div>
+    ${!rows.length ? `<div class="card"><div class="empty-state">لا يوجد تحليل بعد${pending ? " — اضغط «تحليل الأسئلة غير المحلّلة»" : " — يبدأ مع أول سؤال من الفرق"}</div></div>` : `
+    <div class="card"><strong>الموضوعات وتغطية المرشدين</strong>
+      <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>الموضوع</th><th style="min-width:180px">الأسئلة</th><th>يحتاج مختصًا</th><th>الفرق</th><th>مرشدون بهذا التخصص</th><th>مواعيد متاحة</th></tr></thead><tbody>
+      ${byTopic.map(x => `<tr style="cursor:pointer" onclick="aiNeedsFilter.topic=${jsArg(x.t)};aiNeedsFilter.onlyNeeds=false;aiAdvDrawNeeds()">
+        <td><b>${esc(x.t)}</b></td>
+        <td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:8px;background:#F1EBD6;border-radius:99px;overflow:hidden;display:flex">
+          <span style="width:${100 * x.need / max}%;background:#D97706"></span><span style="width:${100 * (x.n - x.need) / max}%;background:var(--gold,#D9A400);opacity:.55"></span></span><bdi>${x.n}</bdi></div></td>
+        <td>${x.need ? `<b style="color:#B45309">${x.need}</b>` : "0"}</td><td>${x.teams}</td>
+        <td>${x.t in AI_TOPIC_MENTOR_RE ? (x.mentors ? x.mentors : '<span class="badge badge-red">لا يوجد</span>') : "—"}</td>
+        <td>${x.t in AI_TOPIC_MENTOR_RE ? (x.slots ? x.slots : (x.mentors ? '<span class="badge badge-red">0</span>' : "—")) : "—"}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="hint" style="margin:8px 0 0">مطابقة المرشدين تقريبية من حقل «التخصص». الشريط البرتقالي = أسئلة تحتاج مختصًا.</p>
+    </div>
+    ${tracks.length > 1 ? `<div class="card"><strong>الموضوعات حسب المسار</strong>
+      <div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>الموضوع</th>${tracks.map(t => `<th style="font-size:12px">${esc(t)}</th>`).join("")}</tr></thead><tbody>
+      ${byTopic.map(x => `<tr><td>${esc(x.t)}</td>${tracks.map(tr => { const n = rows.filter(r => r.topic === x.t && r.teams?.tracks?.name_ar === tr).length; return `<td>${n || ""}</td>`; }).join("")}</tr>`).join("")}
+      </tbody></table></div></div>` : ""}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <strong>${aiNeedsFilter.onlyNeeds ? "أسئلة تحتاج مرشدًا مختصًا" : "كل الأسئلة المحلَّلة"}${aiNeedsFilter.topic ? ` — ${esc(aiNeedsFilter.topic)}` : ""} (<bdi>${list.length}</bdi>)</strong>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select onchange="aiNeedsFilter.topic=this.value;aiAdvDrawNeeds()" style="width:auto;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13px">
+            <option value="">كل الموضوعات</option>${byTopic.map(x => `<option ${aiNeedsFilter.topic === x.t ? "selected" : ""}>${esc(x.t)}</option>`).join("")}</select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0"><input type="checkbox" style="width:auto" ${aiNeedsFilter.onlyNeeds ? "checked" : ""} onchange="aiNeedsFilter.onlyNeeds=this.checked;aiAdvDrawNeeds()"> يحتاج مختصًا فقط</label>
+        </div>
+      </div>
+      ${list.length ? `<div style="overflow-x:auto"><table><thead><tr><th>الفريق</th><th>الموضوع</th><th>الاحتياج</th><th>السؤال</th><th>التاريخ</th><th></th></tr></thead><tbody>
+      ${list.slice(0, 300).map(r => `<tr>
+        <td style="white-space:nowrap"><code class="tcode">${esc(r.teams?.team_code || "")}</code> ${esc(r.teams?.team_name || "")}</td>
+        <td style="font-size:12.5px">${esc(r.topic)}${r.needs_specialist ? ' <span class="badge badge-gold">مختص</span>' : ""}</td>
+        <td style="font-size:12.5px">${esc(r.need_note || "")}</td>
+        <td style="font-size:12.5px;max-width:320px">${esc(String(r.ai_advisor_messages?.content || "").slice(0, 160))}</td>
+        <td style="font-size:12px;white-space:nowrap">${fmtDate(r.created_at)}</td>
+        <td><button class="btn btn-outline btn-sm" style="width:auto" onclick='aiAdvOpenTeam(${jsArg(r.team_id)});document.getElementById("aic-view").scrollIntoView({behavior:"smooth"})'>المحادثة</button></td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="empty-state">لا أسئلة بهذا التصفية</div>`}
+    </div>`}
+    <div id="aic-view"></div>`;
+}
+async function aiAdvAnalyzeBacklog(){
+  const btn = document.getElementById("ain-back");
+  if(btn){ btn.disabled = true; btn.textContent = "جارٍ التحليل…"; }
+  let rounds = 0;
+  while(rounds++ < 30){
+    const { data, error } = await sb.functions.invoke("ai-advisor", { body: { action: "analyze_backlog" } });
+    if(error || data?.error){ showToast("تعذّر التحليل: " + (data?.error || error?.message || ""), true); break; }
+    if(btn) btn.textContent = `جارٍ التحليل… متبقٍّ ${data.remaining}`;
+    if(!data.remaining || !data.analyzed) break;
+  }
+  aiAdvNeeds();
+}
+function aiAdvNeedsCSV(){
+  const rows = aiNeedsCache?.rows || [];
+  const lines = [["رقم المشروع","الفريق","المسار","الموضوع","يحتاج مختصًا","الاحتياج","السؤال","التاريخ"]].concat(rows.map(r => [
+    r.teams?.team_code || "", r.teams?.team_name || "", r.teams?.tracks?.name_ar || "", r.topic, r.needs_specialist ? "نعم" : "لا",
+    r.need_note || "", String(r.ai_advisor_messages?.content || "").replace(/\s+/g, " "), r.created_at || ""]));
+  const csv = "﻿" + lines.map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "تحليل-احتياجات-الفرق.csv"; a.click();
+}
+
 async function aiAdvFaq(){
   const body = document.getElementById("aiadv-body");
   const { data: qs, error } = await sb.from("ai_advisor_messages").select("content, mode, created_at, teams(team_code)")

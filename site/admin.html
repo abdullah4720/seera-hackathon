@@ -399,6 +399,7 @@
     <nav id="nav-menu">
       <a data-page="overview" class="active"><i data-lucide="layout-dashboard"></i> نظرة عامة</a>
       <a data-page="analytics"><i data-lucide="bar-chart-3"></i> التحليلات</a>
+      <a data-page="dataExport"><i data-lucide="file-down"></i> تصدير البيانات</a>
 
       <div class="nav-group-label" data-group="participants-group" onclick="toggleNavGroup(this)"><span>المشاركون</span><i data-lucide="chevron-down"></i></div>
       <div class="nav-group-body" id="participants-group">
@@ -824,6 +825,7 @@ function navigateTo(page){
   const renderers = {
     overview: renderOverview,
     analytics: renderAnalytics,
+    dataExport: renderDataExport,
     participants: renderParticipants,
     tracks: renderTracks,
     submissionFields: renderSubmissionFields,
@@ -5479,6 +5481,327 @@ async function doResetAssignments(){
   closeModal();
   showToast(`حُذف ${ids.length} إسنادًا — يمكنك الإسناد من جديد`);
   renderCommittees();
+}
+
+
+/* ============================================================
+   تصدير البيانات إلى Excel (يُبنى في المتصفح من بيانات المنصة مباشرة)
+   ============================================================ */
+function renderDataExport(){
+  const main = document.getElementById("main-content");
+  const box = (k, icon, title, desc, sheets) => `<div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:10px"><i data-lucide="${icon}" style="width:22px;height:22px;color:var(--gold,#B8860B)"></i><strong style="font-size:16px">${title}</strong></div>
+      <p class="hint" style="margin:0">${desc}</p>
+      <ul style="margin:0;padding-inline-start:18px;font-size:13px;line-height:1.9;color:var(--muted)">${sheets.map(x => `<li>${x}</li>`).join("")}</ul>
+      <button class="btn btn-primary" style="width:auto;align-self:flex-start;margin-top:auto" id="dx-${k}" onclick="exportDataWorkbook('${k}')">
+        <i data-lucide="download" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> تنزيل ملف Excel</button>
+    </div>`;
+  main.innerHTML = `<div class="page-header"><div><h1>تصدير البيانات</h1><p>ملفات Excel تُبنى لحظيًا من بيانات المنصة — كل ورقة جاهزة للفرز والتصفية</p></div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      ${box("attendance", "calendar-check", "تقرير التحضير", "حضور المشاركين والفرق في كل يوم/جلسة، ونسبة الحضور، وحضور المرشدين والمحكّمين.",
+        ["ملخص الجلسات", "المشاركون × الجلسات (حاضر/غائب ووقت التحضير)", "الفرق × الجلسات", "سجل التحضير التفصيلي", "حضور المرشدين والمحكّمين"])}
+      ${box("mentorship", "compass", "تقرير الإرشاد", "جلسات الإرشاد بحالاتها، وأداء المرشدين، وتغطية الفرق، وتقييمات الفرق وملاحظات المرشدين.",
+        ["ملخص الإرشاد", "كل الجلسات (انعقدت/لم تُعقد/ملغاة ومن ألغى)", "المرشدون (مواعيد، انعقاد، تقييم)", "الفرق والإرشاد (فرق بلا إرشاد)", "تقييمات الفرق", "ملاحظات المرشدين"])}
+      ${box("all", "database", "البيانات الكاملة", "كل ما سبق، مع البيانات الأساسية للمشاركين والفرق والمشاريع والمرشد الذكي والتحكيم والشهادات والاستبيان.",
+        ["ملخص عام", "المشاركون (التواصل، الفريق، الحضور، الشهادة)", "الفرق والمشاريع", "تقريرا التحضير والإرشاد كاملين", "المرشد الذكي وتحليل الاحتياجات", "المحكّمون واللجان والدرجات", "الشهادات وإجابات الاستبيان"])}
+    </div>
+    <p class="hint" style="margin-top:14px">يحتوي الملف بيانات شخصية (جوال، بريد)؛ يُرجى تداوله داخل فريق الإدارة فقط.</p>`;
+  if(window.lucide) lucide.createIcons();
+}
+
+async function dxFetchAll(table, select, build){
+  const out = []; const size = 1000;
+  for(let from = 0; ; from += size){
+    let q = sb.from(table).select(select).range(from, from + size - 1);
+    if(build) q = build(q);
+    const { data, error } = await q;
+    if(error) throw new Error(`${table}: ${error.message}`);
+    out.push(...(data || []));
+    if(!data || data.length < size) break;
+  }
+  return out;
+}
+
+async function exportDataWorkbook(kind){
+  const btn = document.getElementById("dx-" + kind);
+  const old = btn ? btn.innerHTML : "";
+  if(btn){ btn.disabled = true; btn.textContent = "جارٍ تجهيز الملف…"; }
+  try {
+    const wb = await buildDataWorkbook(kind);
+    const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Riyadh" }).slice(0, 16).replace(/[: ]/g, "-");
+    const names = { attendance: "تقرير_التحضير", mentorship: "تقرير_الإرشاد", all: "البيانات_الكاملة" };
+    XLSX.writeFile(wb, `هاكثون_السيرة_${names[kind]}_${stamp}.xlsx`);
+    logActivity("تصدير بيانات Excel", "export", null, { kind });
+    showToast("تم تنزيل الملف");
+  } catch(e){
+    console.error(e); showToast("تعذّر التصدير: " + e.message, true);
+  } finally {
+    if(btn){ btn.disabled = false; btn.innerHTML = old; if(window.lucide) lucide.createIcons(); }
+  }
+}
+
+async function buildDataWorkbook(kind){
+  const wantAtt = kind === "attendance" || kind === "all";
+  const wantMen = kind === "mentorship" || kind === "all";
+  const all = kind === "all";
+  const T = d => d ? new Date(d).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).replace(",", "") : "";
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+
+  // ---- البيانات الأساسية ----
+  const [profiles, userRoles, teams, members, tracks] = await Promise.all([
+    dxFetchAll("profiles", "id, full_name, email, phone, organization, city, gender, specialization, current_position, activation_status, is_active, created_at, judge_present_at, mentor_present_at"),
+    dxFetchAll("user_roles", "user_id, roles(key)"),
+    dxFetchAll("teams", "id, team_code, team_name, status, track_id, registration_no, created_at"),
+    dxFetchAll("team_members", "team_id, user_id, is_leader"),
+    dxFetchAll("tracks", "id, name_ar"),
+  ]);
+  const P = Object.fromEntries(profiles.map(p => [p.id, p]));
+  const TR = Object.fromEntries(tracks.map(t => [t.id, t.name_ar]));
+  const TM = Object.fromEntries(teams.map(t => [t.id, t]));
+  const roles = {}; userRoles.forEach(r => { (roles[r.user_id] ||= new Set()).add(r.roles?.key); });
+  const hasRole = (u, k) => roles[u]?.has(k);
+  const memberOf = {}; members.forEach(m => { memberOf[m.user_id] = m; });
+  const teamMembers = {}; members.forEach(m => { (teamMembers[m.team_id] ||= []).push(m); });
+  const confirmedTeams = teams.filter(t => t.status === "confirmed").sort((a, b) => String(a.team_code || "").localeCompare(String(b.team_code || ""), "ar", { numeric: true }));
+  const participants = members.map(m => m.user_id).filter(u => P[u]);
+  const teamOf = u => TM[memberOf[u]?.team_id];
+  const ROLE_AR = { participant: "مشارك", mentor: "مرشد", judge: "محكّم", facilitator: "منظّم", admin: "إدارة", coordinator: "منسّق" };
+  const roleLabel = u => [...(roles[u] || [])].map(k => ROLE_AR[k] || k).join("، ");
+
+  const wb = XLSX.utils.book_new();
+  const add = (name, rows, widths) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows.length ? rows : [["لا بيانات"]]);
+    ws["!cols"] = (widths || rows[0]?.map(() => 16) || []).map(w => ({ wch: w }));
+    if(rows.length > 1) ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
+    ws["!views"] = [{ RTL: true }];
+    XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+  };
+  const summary = [["البند", "القيمة"]];
+  wb.Workbook = { Views: [{ RTL: true }] };
+  if(all || true) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([[""]]), "ملخص");
+
+  // ---- التحضير ----
+  let sessions = [], att = [], attBy = {};
+  if(wantAtt || all){
+    [sessions, att] = await Promise.all([
+      dxFetchAll("prep_sessions", "id, title, session_date, session_type, counts_for_certificate, display_order", q => q.order("session_date")),
+      dxFetchAll("prep_attendance", "session_id, user_id, checked_in_at"),
+    ]);
+    att.forEach(a => { (attBy[a.user_id] ||= {})[a.session_id] = a.checked_in_at; });
+  }
+  const pastSessions = sessions.filter(s => new Date(s.session_date) <= new Date() || att.some(a => a.session_id === s.id));
+  const userAttCount = u => pastSessions.filter(s => attBy[u]?.[s.id]).length;
+
+  if(wantAtt){
+    const rowsS = [["الجلسة/اليوم", "الموعد", "تُحتسب للشهادة", "إجمالي الحاضرين", "مشاركون حاضرون", "من أصل المشاركين", "نسبة حضور المشاركين %", "فرق حضر منها عضو", "مرشدون", "محكّمون"]];
+    sessions.forEach(s => {
+      const us = att.filter(a => a.session_id === s.id).map(a => a.user_id);
+      const pp = us.filter(u => memberOf[u]);
+      const tset = new Set(pp.map(u => memberOf[u].team_id));
+      rowsS.push([s.title, T(s.session_date), s.counts_for_certificate ? "نعم" : "لا", us.length, pp.length, participants.length,
+        pct(pp.length, participants.length), tset.size, us.filter(u => hasRole(u, "mentor")).length, us.filter(u => hasRole(u, "judge")).length]);
+    });
+    add("التحضير - ملخص", rowsS, [30, 14, 12, 14, 14, 14, 18, 16, 10, 10]);
+
+    const head = ["رقم المشروع", "الفريق", "المسار", "الاسم", "قائد", "الجوال", "البريد", "الجهة"];
+    sessions.forEach(s => head.push(s.title, "وقت التحضير"));
+    head.push("أيام الحضور", "من أصل", "نسبة الحضور %");
+    const rowsP = [head];
+    participants.map(u => ({ u, t: teamOf(u) })).sort((a, b) => String(a.t?.team_code || "").localeCompare(String(b.t?.team_code || ""), "ar", { numeric: true }) || (b.u && memberOf[b.u]?.is_leader) - (memberOf[a.u]?.is_leader))
+      .forEach(({ u, t }) => {
+        const p = P[u]; const r = [t?.team_code || "", t?.team_name || "", TR[t?.track_id] || "", p.full_name || "", memberOf[u]?.is_leader ? "نعم" : "", p.phone || "", p.email || "", p.organization || ""];
+        sessions.forEach(s => { const at = attBy[u]?.[s.id]; r.push(at ? "حاضر" : (new Date(s.session_date) > new Date() && !at ? "—" : "غائب"), at ? T(at) : ""); });
+        const n = userAttCount(u); r.push(n, pastSessions.length, pct(n, pastSessions.length));
+        rowsP.push(r);
+      });
+    add("التحضير - المشاركون", rowsP);
+
+    const headT = ["رقم المشروع", "الفريق", "المسار", "عدد الأعضاء"];
+    sessions.forEach(s => headT.push(`${s.title} (حضر)`));
+    headT.push("متوسط نسبة حضور الأعضاء %", "أعضاء لم يحضروا أي يوم");
+    const rowsT = [headT];
+    confirmedTeams.forEach(t => {
+      const ms = (teamMembers[t.id] || []).map(m => m.user_id);
+      const r = [t.team_code || "", t.team_name, TR[t.track_id] || "", ms.length];
+      sessions.forEach(s => r.push(ms.filter(u => attBy[u]?.[s.id]).length));
+      const avg = ms.length ? Math.round(ms.reduce((a, u) => a + pct(userAttCount(u), pastSessions.length), 0) / ms.length) : 0;
+      r.push(avg, ms.filter(u => !userAttCount(u)).map(u => P[u]?.full_name).join("، "));
+      rowsT.push(r);
+    });
+    add("التحضير - الفرق", rowsT);
+
+    const SN = Object.fromEntries(sessions.map(s => [s.id, s.title]));
+    const rowsL = [["الجلسة", "وقت التحضير", "الاسم", "الدور", "رقم المشروع", "الفريق", "الجوال"]];
+    att.slice().sort((a, b) => new Date(a.checked_in_at) - new Date(b.checked_in_at)).forEach(a => {
+      const p = P[a.user_id] || {}; const t = teamOf(a.user_id);
+      rowsL.push([SN[a.session_id] || "", T(a.checked_in_at), p.full_name || "", roleLabel(a.user_id), t?.team_code || "", t?.team_name || "", p.phone || ""]);
+    });
+    add("التحضير - سجل", rowsL, [28, 14, 28, 14, 12, 26, 14]);
+
+    const staff = profiles.filter(p => hasRole(p.id, "mentor") || hasRole(p.id, "judge"));
+    const rowsSt = [["الاسم", "الدور", "الجوال", "البريد", "التخصص"]];
+    sessions.forEach(s => rowsSt[0].push(s.title));
+    rowsSt[0].push("آخر تسجيل حضور (مرشد)", "آخر تسجيل حضور (محكّم)");
+    staff.forEach(p => {
+      const r = [p.full_name || "", roleLabel(p.id), p.phone || "", p.email || "", p.specialization || ""];
+      sessions.forEach(s => r.push(attBy[p.id]?.[s.id] ? T(attBy[p.id][s.id]) : ""));
+      r.push(T(p.mentor_present_at), T(p.judge_present_at));
+      rowsSt.push(r);
+    });
+    add("حضور المرشدين والمحكمين", rowsSt);
+
+    summary.push(["— التحضير —", ""]);
+    sessions.forEach(s => { const n = att.filter(a => a.session_id === s.id && memberOf[a.user_id]).length; summary.push([`حضور المشاركين: ${s.title}`, `${n} من ${participants.length} (${pct(n, participants.length)}%)`]); });
+  }
+
+  // ---- الإرشاد ----
+  if(wantMen){
+    const [slots, bookings, ratings, feedback] = await Promise.all([
+      dxFetchAll("mentor_slots", "id, mentor_user_id, start_time, end_time, location, is_online, is_booked"),
+      dxFetchAll("mentor_bookings", "id, slot_id, team_id, status, requested_topic, created_at, held_at, cancel_source, cancelled_at, not_held_reason, not_held_note, not_held_by, review_needed, closed_at"),
+      dxFetchAll("mentor_ratings", "booking_id, team_id, mentor_user_id, rating, specialty_fit_rating, session_held, comment, created_at"),
+      dxFetchAll("mentor_feedback", "booking_id, mentor_user_id, team_id, notes, team_readiness_score, created_at"),
+    ]);
+    const SL = Object.fromEntries(slots.map(s => [s.id, s]));
+    const RB = {}; ratings.forEach(r => RB[r.booking_id] = r);
+    const FB = {}; feedback.forEach(f => FB[f.booking_id] = f);
+    const now = new Date();
+    const stateOf = b => { const s = SL[b.slot_id];
+      if(b.review_needed) return "بحاجة لمراجعة";
+      if(b.status === "cancelled") return b.cancel_source === "not_held" ? "لم تُعقد" : "ملغاة";
+      if(b.held_at) return "انعقدت";
+      if(s && new Date(s.start_time) > now) return "قادمة";
+      if(s && new Date(s.end_time) > now) return "جارية";
+      return "انتهى وقتها ولم تُؤكَّد"; };
+    const SRC = { team: "الفريق", mentor: "المرشد", admin: "الإدارة", system: "آلي", not_held: "لم تُعقد" };
+    const RSN = { team_absent: "لم يحضر الفريق", mentor_absent: "لم يحضر المرشد", other: "سبب آخر" };
+    const enriched = bookings.map(b => ({ b, s: SL[b.slot_id], st: stateOf(b) })).sort((x, y) => new Date(x.s?.start_time) - new Date(y.s?.start_time));
+    const active = enriched.filter(x => x.b.status !== "cancelled");
+    const cnt = st => enriched.filter(x => x.st === st).length;
+
+    const rowsB = [["الموعد", "النهاية", "المرشد", "تخصص المرشد", "رقم المشروع", "الفريق", "المسار", "الحالة", "موضوع الجلسة", "وقت الحجز", "وقت تأكيد الانعقاد", "ألغاها", "وقت الإلغاء", "سبب عدم الانعقاد", "ملاحظة", "تقييم الفريق (5)", "ملاءمة التخصص (5)", "تعليق الفريق", "ملاحظات المرشد", "جاهزية الفريق"]];
+    enriched.forEach(({ b, s, st }) => {
+      const m = P[s?.mentor_user_id] || {}; const t = TM[b.team_id] || {}; const r = RB[b.id]; const f = FB[b.id];
+      rowsB.push([T(s?.start_time), T(s?.end_time), m.full_name || "", m.specialization || "", t.team_code || "", t.team_name || "", TR[t.track_id] || "", st,
+        b.requested_topic || "", T(b.created_at), T(b.held_at), b.status === "cancelled" ? (SRC[b.cancel_source] || "غير مسجَّل") : "", T(b.cancelled_at),
+        RSN[b.not_held_reason] || "", b.not_held_note || "", r?.session_held ? r.rating ?? "" : "", r?.session_held ? r.specialty_fit_rating ?? "" : "", r?.comment || "",
+        f?.notes || "", f?.team_readiness_score ?? ""]);
+    });
+
+    const mentorsList = profiles.filter(p => hasRole(p.id, "mentor"));
+    const rowsM = [["المرشد", "التخصص", "المسمى/الجهة", "الجوال", "البريد", "نشط", "إجمالي المواعيد", "حجوزات قائمة", "انعقدت", "لم تُعقد", "انتهت ولم تُؤكَّد", "ملغاة", "فرق أرشدها", "متوسط تقييم الفرق", "متوسط ملاءمة التخصص", "ملاحظات مكتوبة"]];
+    mentorsList.forEach(p => {
+      const my = enriched.filter(x => x.s?.mentor_user_id === p.id);
+      const rs = ratings.filter(r => r.mentor_user_id === p.id && r.session_held);
+      const avg = (arr, k) => { const v = arr.map(r => +r[k]).filter(n => n > 0); return v.length ? +(v.reduce((a, c) => a + c, 0) / v.length).toFixed(2) : ""; };
+      rowsM.push([p.full_name || "", p.specialization || "", [p.current_position, p.organization].filter(Boolean).join(" — "), p.phone || "", p.email || "", p.is_active === false ? "معطَّل" : "نعم",
+        slots.filter(s => s.mentor_user_id === p.id).length, my.filter(x => x.b.status !== "cancelled").length, my.filter(x => x.st === "انعقدت").length,
+        my.filter(x => x.st === "لم تُعقد").length, my.filter(x => x.st === "انتهى وقتها ولم تُؤكَّد").length, my.filter(x => x.st === "ملغاة").length,
+        new Set(my.filter(x => x.st === "انعقدت").map(x => x.b.team_id)).size, avg(rs, "rating"), avg(rs, "specialty_fit_rating"),
+        feedback.filter(f => f.mentor_user_id === p.id).length]);
+    });
+
+    const rowsTm = [["رقم المشروع", "الفريق", "المسار", "حجوزات قائمة", "انعقدت", "لم تُعقد", "ملغاة", "المرشدون الذين التقاهم", "تخصصاتهم", "الحالة"]];
+    confirmedTeams.forEach(t => {
+      const my = enriched.filter(x => x.b.team_id === t.id);
+      const held = my.filter(x => x.st === "انعقدت");
+      rowsTm.push([t.team_code || "", t.team_name, TR[t.track_id] || "", my.filter(x => x.b.status !== "cancelled").length, held.length,
+        my.filter(x => x.st === "لم تُعقد").length, my.filter(x => x.st === "ملغاة").length,
+        [...new Set(held.map(x => P[x.s?.mentor_user_id]?.full_name).filter(Boolean))].join("، "),
+        [...new Set(held.map(x => P[x.s?.mentor_user_id]?.specialization).filter(Boolean))].join("، "),
+        held.length ? "استفاد" : (my.some(x => x.b.status !== "cancelled") ? "محجوز ولم ينعقد بعد" : "بلا إرشاد")]);
+    });
+
+    const ms = [["المؤشر", "القيمة"],
+      ["إجمالي المواعيد المتاحة من المرشدين", slots.length], ["جلسات انعقدت", cnt("انعقدت")], ["جارية الآن", cnt("جارية")], ["قادمة", cnt("قادمة")],
+      ["انتهى وقتها ولم تُؤكَّد", cnt("انتهى وقتها ولم تُؤكَّد")], ["لم تُعقد", cnt("لم تُعقد")], ["بحاجة لمراجعة", cnt("بحاجة لمراجعة")], ["ملغاة", cnt("ملغاة")],
+      ...Object.entries(enriched.filter(x => x.st === "ملغاة").reduce((a, x) => { const k = SRC[x.b.cancel_source] || "غير مسجَّل (قبل التحديث)"; a[k] = (a[k] || 0) + 1; return a; }, {})).map(([k, n]) => [`   ألغاها: ${k}`, n]),
+      ["فرق استفادت (جلسة منعقدة)", `${rowsTm.filter(r => r[9] === "استفاد").length} من ${confirmedTeams.length}`],
+      ["فرق بلا أي حجز", rowsTm.filter(r => r[9] === "بلا إرشاد").length],
+      ["مرشدون", mentorsList.length],
+      ["متوسط تقييم الفرق للجلسات", (() => { const v = ratings.filter(r => r.session_held && r.rating).map(r => +r.rating); return v.length ? +(v.reduce((a, c) => a + c, 0) / v.length).toFixed(2) : "—"; })()],
+      ["عدد التقييمات", ratings.filter(r => r.session_held).length], ["ملاحظات المرشدين المكتوبة", feedback.length]];
+    add("الإرشاد - ملخص", ms, [40, 22]);
+    add("الإرشاد - الجلسات", rowsB);
+    add("الإرشاد - المرشدون", rowsM);
+    add("الإرشاد - الفرق", rowsTm);
+    add("الإرشاد - تقييمات الفرق", [["وقت التقييم", "رقم المشروع", "الفريق", "المرشد", "انعقدت", "التقييم (5)", "ملاءمة التخصص (5)", "التعليق"]].concat(
+      ratings.map(r => [T(r.created_at), TM[r.team_id]?.team_code || "", TM[r.team_id]?.team_name || "", P[r.mentor_user_id]?.full_name || "", r.session_held ? "نعم" : "لا", r.rating ?? "", r.specialty_fit_rating ?? "", r.comment || ""])));
+    add("الإرشاد - ملاحظات المرشدين", [["الوقت", "المرشد", "رقم المشروع", "الفريق", "جاهزية الفريق", "الملاحظات"]].concat(
+      feedback.map(f => [T(f.created_at), P[f.mentor_user_id]?.full_name || "", TM[f.team_id]?.team_code || "", TM[f.team_id]?.team_name || "", f.team_readiness_score ?? "", f.notes || ""])), [14, 24, 12, 24, 12, 70]);
+    summary.push(["— الإرشاد —", ""]); ms.slice(1).forEach(r => summary.push(r));
+    window._dxMentor = { enriched, rowsTm };
+  }
+
+  // ---- البيانات الكاملة ----
+  if(all){
+    const [subs, aiMsgs, aiAn, certs, certTypes, committees, cmembers, assigns, scores, surveyAns] = await Promise.all([
+      dxFetchAll("submissions", "team_id, title, description, file_url, version, submitted_at"),
+      dxFetchAll("ai_advisor_messages", "team_id, role, mode, created_at, verification"),
+      dxFetchAll("ai_advisor_analysis", "team_id, topic, needs_specialist, need_note, created_at, ai_advisor_messages(content)"),
+      dxFetchAll("certificates", "user_id, cert_type_id, verification_code, issued_at"),
+      dxFetchAll("certificate_types", "id, name_ar"),
+      dxFetchAll("judging_committees", "id, name_ar"),
+      dxFetchAll("committee_members", "committee_id, judge_user_id, is_head"),
+      dxFetchAll("judge_assignments", "judge_user_id, team_id, committee_id, judging_order"),
+      dxFetchAll("scores", "judge_user_id, team_id, score"),
+      dxFetchAll("survey_answers_flat", "الاستبيان, المشارك, user_id, السؤال, الإجابة, درجة_التوصية, وقت_الإجابة").catch(() => []),
+    ]);
+    const lastSub = {}; subs.forEach(s => { if(!lastSub[s.team_id] || (s.version || 0) > (lastSub[s.team_id].version || 0)) lastSub[s.team_id] = s; });
+    const CT = Object.fromEntries(certTypes.map(c => [c.id, c.name_ar]));
+    const certsBy = {}; certs.forEach(c => (certsBy[c.user_id] ||= []).push(CT[c.cert_type_id] || ""));
+    const surveyed = new Set(surveyAns.map(a => a.user_id));
+    const men = window._dxMentor || { rowsTm: [] };
+    const menByCode = Object.fromEntries(men.rowsTm.slice(1).map(r => [r[0] + "|" + r[1], r]));
+
+    const rowsPart = [["رقم المشروع", "الفريق", "المسار", "الاسم", "قائد الفريق", "الجوال", "البريد", "الجهة", "المدينة", "الجنس", "حالة الحساب", "أيام الحضور", "نسبة الحضور %", "أجاب الاستبيان", "الشهادات الصادرة"]];
+    participants.map(u => ({ u, t: teamOf(u) })).sort((a, b) => String(a.t?.team_code || "").localeCompare(String(b.t?.team_code || ""), "ar", { numeric: true }))
+      .forEach(({ u, t }) => { const p = P[u];
+        rowsPart.push([t?.team_code || "", t?.team_name || "", TR[t?.track_id] || "", p.full_name || "", memberOf[u]?.is_leader ? "نعم" : "", p.phone || "", p.email || "", p.organization || "", p.city || "", p.gender || "",
+          ({ active: "مفعّل", pending: "لم يُفعَّل", reset_requested: "طلب إعادة تعيين" })[p.activation_status] || (p.activation_status || ""), userAttCount(u), pct(userAttCount(u), pastSessions.length), surveyed.has(u) ? "نعم" : "", (certsBy[u] || []).join("، ")]); });
+    add("المشاركون", rowsPart);
+
+    const aiQ = {}; aiMsgs.filter(m => m.role === "user").forEach(m => aiQ[m.team_id] = (aiQ[m.team_id] || 0) + 1);
+    const rowsTeams = [["رقم المشروع", "رقم التسجيل", "الفريق", "المسار", "عدد الأعضاء", "قائد الفريق", "جوال القائد", "عنوان المشروع", "وصف المشروع", "رابط الملف", "آخر تسليم", "متوسط حضور الأعضاء %", "جلسات إرشاد منعقدة", "أسئلة المرشد الذكي", "اللجنة", "متوسط درجات التحكيم"]];
+    const CM = Object.fromEntries(committees.map(c => [c.id, c.name_ar]));
+    confirmedTeams.forEach(t => {
+      const ms = (teamMembers[t.id] || []); const lead = ms.find(m => m.is_leader); const sub = lastSub[t.id];
+      const avgAtt = ms.length ? Math.round(ms.reduce((a, m) => a + pct(userAttCount(m.user_id), pastSessions.length), 0) / ms.length) : 0;
+      const sc = scores.filter(s => s.team_id === t.id).map(s => +s.score); const asg = assigns.find(a => a.team_id === t.id && a.committee_id);
+      rowsTeams.push([t.team_code || "", t.registration_no || "", t.team_name, TR[t.track_id] || "", ms.length, P[lead?.user_id]?.full_name || "", P[lead?.user_id]?.phone || "",
+        sub?.title || "", (sub?.description || "").slice(0, 1000), sub?.file_url || "", T(sub?.submitted_at), avgAtt,
+        menByCode[(t.team_code || "") + "|" + t.team_name]?.[4] ?? "", aiQ[t.id] || 0, CM[asg?.committee_id] || "", sc.length ? +(sc.reduce((a, c) => a + c, 0) / sc.length).toFixed(2) : ""]);
+    });
+    add("الفرق والمشاريع", rowsTeams);
+
+    const rowsAi = [["رقم المشروع", "الفريق", "المسار", "الأسئلة", "طلبات تقييم", "ردود موثّقة بمصادر", "آخر استخدام"]];
+    confirmedTeams.filter(t => aiQ[t.id]).forEach(t => { const m = aiMsgs.filter(x => x.team_id === t.id);
+      rowsAi.push([t.team_code || "", t.team_name, TR[t.track_id] || "", aiQ[t.id], m.filter(x => x.role === "user" && x.mode === "evaluate").length,
+        m.filter(x => x.verification === "verified").length, T(m.map(x => x.created_at).sort().pop())]); });
+    add("المرشد الذكي - الفرق", rowsAi);
+    add("المرشد الذكي - الاحتياجات", [["الوقت", "رقم المشروع", "الفريق", "الموضوع", "يحتاج مختصًا", "الاحتياج", "السؤال"]].concat(
+      aiAn.map(a => [T(a.created_at), TM[a.team_id]?.team_code || "", TM[a.team_id]?.team_name || "", a.topic, a.needs_specialist ? "نعم" : "", a.need_note || "", String(a.ai_advisor_messages?.content || "").slice(0, 500)])));
+
+    const judges = profiles.filter(p => hasRole(p.id, "judge"));
+    add("المحكمون واللجان", [["المحكّم", "التخصص", "الجهة", "الجوال", "البريد", "اللجنة", "رئيس اللجنة", "مشاريع مسندة", "مشاريع قيّمها"]].concat(
+      judges.map(p => { const cm = cmembers.find(c => c.judge_user_id === p.id);
+        return [p.full_name || "", p.specialization || "", p.organization || "", p.phone || "", p.email || "", CM[cm?.committee_id] || "", cm?.is_head ? "نعم" : "",
+          new Set(assigns.filter(a => a.judge_user_id === p.id).map(a => a.team_id)).size, new Set(scores.filter(s => s.judge_user_id === p.id).map(s => s.team_id)).size]; })));
+    add("الشهادات", [["الاسم", "الدور", "الشهادة", "رمز التحقق", "تاريخ الإصدار"]].concat(
+      certs.map(c => [P[c.user_id]?.full_name || "", roleLabel(c.user_id), CT[c.cert_type_id] || "", c.verification_code || "", T(c.issued_at)])));
+    add("الاستبيان", [["الاستبيان", "المشارك", "السؤال", "الإجابة", "درجة التوصية", "وقت الإجابة"]].concat(
+      surveyAns.map(a => [a["الاستبيان"] || "", a["المشارك"] || "", a["السؤال"] || "", typeof a["الإجابة"] === "object" ? JSON.stringify(a["الإجابة"]) : (a["الإجابة"] ?? ""), a["درجة_التوصية"] ?? "", T(a["وقت_الإجابة"])])));
+
+    summary.splice(1, 0, ["الفرق المعتمدة", confirmedTeams.length], ["المشاركون (أعضاء فرق)", participants.length],
+      ["المرشدون", profiles.filter(p => hasRole(p.id, "mentor")).length], ["المحكّمون", judges.length],
+      ["أسئلة المرشد الذكي (المحفوظة)", aiMsgs.filter(m => m.role === "user").length], ["فرق استخدمت المرشد الذكي", Object.keys(aiQ).length],
+      ["مشاركون أجابوا الاستبيان", surveyed.size], ["شهادات صادرة", certs.length]);
+  }
+
+  summary.splice(1, 0, ["تاريخ التصدير", T(new Date())]);
+  const wsSum = XLSX.utils.aoa_to_sheet(summary); wsSum["!cols"] = [{ wch: 44 }, { wch: 26 }]; wsSum["!views"] = [{ RTL: true }];
+  wb.Sheets["ملخص"] = wsSum;
+  return wb;
 }
 
 /* ---------------- ترتيب التحكيم: موحّد أو متناوب ---------------- */

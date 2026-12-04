@@ -9163,10 +9163,19 @@ async function generateFinalReport(){
   const pptx = new PptxGenJS();
   pptx.layout = "LAYOUT_WIDE";
 
-  const FOOTER = "هاكثون السيرة النبوية  |  جامعة القصيم";
+  // عناصر هوية الهاكثون (من قالب العروض الرسمي) — تُحمَّل من مجلد brand
+  const toDataUrl = async (path) => {
+    const r = await fetch(path); const b = await r.blob();
+    return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });
+  };
+  const [BR_COVER, BR_CLOSING, BR_PATTERN, BR_WM, BR_CHAIR] = await Promise.all(
+    ["brand/cover.jpg", "brand/closing.jpg", "brand/pattern.jpg", "brand/wm-dark.png", "brand/chair-dark.png"].map(toDataUrl));
+
   function addFooter(slide, pageNum){
-    slide.addText(FOOTER, { x:0.5, y:7.05, w:6, h:0.3, fontSize:9, color:GRAY_LIGHT, align:"left", fontFace:FONT });
-    slide.addText(String(pageNum), { x:12.3, y:7.05, w:0.5, h:0.3, fontSize:9, color:GRAY_LIGHT, align:"right", fontFace:FONT });
+    slide.addImage({ data: BR_PATTERN, x:0, y:0, w:13.33, h:0.34 });
+    slide.addImage({ data: BR_CHAIR, x:0.5, y:6.88, w:1.6, h:0.44 });
+    slide.addImage({ data: BR_WM, x:11.15, y:6.86, w:1.15, h:0.46 });
+    slide.addText(String(pageNum), { x:12.4, y:6.95, w:0.5, h:0.3, fontSize:10, color:GRAY_LIGHT, align:"right", fontFace:FONT });
   }
   function addEyebrow(slide, text){
     slide.addText(text, { x:0.5, y:0.4, w:6, h:0.35, fontSize:11, color:GOLD, bold:true, align:"right", fontFace:FONT, charSpacing:1 });
@@ -9174,9 +9183,7 @@ async function generateFinalReport(){
   function addTitle(slide, text, y=0.72){
     slide.addText(text, { x:0.5, y, w:12.3, h:0.7, fontSize:26, bold:true, color:NAVY, align:"right", fontFace:FONT });
   }
-  function addLogo(slide){
-    slide.addImage({ data: "image/png;base64," + CHAIR_LOGO_B64, x:11.75, y:0.4, w:1.05, h:0.41 });
-  }
+  function addLogo(slide){ /* الشعارات في التذييل الموحّد (addFooter) */ }
   function numberedCircle(slide, x, y, num, size=0.55){
     slide.addShape(pptx.ShapeType.ellipse, { x, y, w:size, h:size, fill:{color:NAVY}, line:{type:"none"} });
     slide.addText(String(num), { x, y, w:size, h:size, fontSize:18, bold:true, color:WHITE, align:"center", valign:"middle", fontFace:FONT, margin:0 });
@@ -9188,13 +9195,10 @@ async function generateFinalReport(){
   // شريحة 1: الغلاف
   // ============================================================
   let s = pptx.addSlide();
-  s.background = { color: NAVY_DARK };
-  s.addShape(pptx.ShapeType.rect, { x:0, y:0, w:13.33, h:7.5, fill:{color:NAVY_DARK}, line:{type:"none"} });
-  s.addText("جامعة القصيم", { x:9.8, y:0.5, w:3, h:0.5, fontSize:20, bold:true, color:WHITE, align:"left", fontFace:FONT });
-  s.addText("QASSIM UNIVERSITY", { x:9.8, y:0.95, w:3, h:0.3, fontSize:10, color:GOLD, align:"left", fontFace:FONT, charSpacing:2 });
-  s.addText("التقرير النهائي", { x:0.7, y:2.9, w:11, h:1.1, fontSize:44, bold:true, color:WHITE, align:"right", fontFace:FONT });
-  s.addText("هاكثون السيرة النبوية — جامعة القصيم — كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة النبوية", { x:0.7, y:3.95, w:11.5, h:0.6, fontSize:15, color:GRAY_LIGHT, align:"right", fontFace:FONT });
-  s.addText(new Date().toLocaleDateString('ar-SA', {year:'numeric', month:'long', day:'numeric'}), { x:0.7, y:6.6, w:6, h:0.4, fontSize:11, color:GRAY_TXT, align:"right", fontFace:FONT });
+  s.background = { data: BR_COVER };
+  s.addShape(pptx.ShapeType.rect, { x:9.35, y:4.55, w:3.0, h:0.05, fill:{color:GOLD}, line:{type:"none"} });
+  s.addText("التقرير النهائي", { x:6.3, y:4.7, w:6.05, h:0.75, fontSize:32, bold:true, color:WHITE, align:"right", fontFace:FONT });
+  s.addText(new Date().toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {year:'numeric', month:'long', day:'numeric'}), { x:6.3, y:5.4, w:6.05, h:0.4, fontSize:13, color:GOLD, align:"right", fontFace:FONT });
 
   // ============================================================
   // شريحة 2: نبذة عن البرنامج
@@ -9436,11 +9440,7 @@ async function generateFinalReport(){
   // شريحة الختام
   // ============================================================
   s = pptx.addSlide();
-  s.background = { color: NAVY_DARK };
-  s.addText("جامعة القصيم", { x:9.8, y:0.5, w:3, h:0.5, fontSize:20, bold:true, color:WHITE, align:"left", fontFace:FONT });
-  s.addText("QASSIM UNIVERSITY", { x:9.8, y:0.95, w:3, h:0.3, fontSize:10, color:GOLD, align:"left", fontFace:FONT, charSpacing:2 });
-  s.addText("شكرًا لكم", { x:0.7, y:2.9, w:11, h:1, fontSize:38, bold:true, color:WHITE, align:"right", fontFace:FONT });
-  s.addText("هاكثون السيرة النبوية — جامعة القصيم — كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة النبوية", { x:0.7, y:3.85, w:11, h:0.5, fontSize:14, color:GRAY_LIGHT, align:"right", fontFace:FONT });
+  s.background = { data: BR_CLOSING };
 
   progress.textContent = "جاري التنزيل...";
   await pptx.writeFile({ fileName: `تقرير-هاكثون-السيرة-النبوية-${new Date().toISOString().slice(0,10)}.pptx` });

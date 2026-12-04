@@ -1,14 +1,14 @@
 /* ============================================================
    شهادات هاكثون السيرة النبوية — تصميم موحّد لكل الصفحات
    (المشارك، المرشد، المحكّم). مبني على تخطيط شهادات ابتكار إنفاذ
-   بهوية السيرة: رمادي داكن #28323C، ذهبي #F7C30D، كريمي #FFFAE7.
+   بهوية الهاكثون (قالب العروض): كحلي #28323C، ذهبي متدرّج، خط IBM Plex Sans Arabic.
    يتطلب: html2canvas و jsPDF محمّلين، ومتغيّر sb (عميل Supabase).
    النصوص العامة قابلة للتعديل من platform_settings:
      cert_brand_ar, cert_brand_en, cert_intro,
      cert_signature_label, cert_signature_name, cert_body_scale
    ============================================================ */
 (function(){
-  const C = { dark: "#28323C", gold: "#F7C30D", goldDeep: "#B8860B", cream: "#FFFAE7", ink: "#3A4450", muted: "#6B7480" };
+  const C = { dark: "#28323C", gold: "#F2B705", goldDeep: "#B8860B", cream: "#FFFAE7", ink: "#4A5563", muted: "#6B7480" };
 
   const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
@@ -69,37 +69,24 @@
     const base = location.origin + location.pathname.replace(/[^/]*$/, "");
 
     return `
-    <div id="cert-canvas" style="font-size:11px; width:87.5em; min-height:54.7em; background:#fff; border:0.375em solid ${C.gold}; display:flex; flex-direction:column; font-family:'IBM Plex Sans Arabic',sans-serif; direction:rtl; box-sizing:border-box;">
-
-      <div style="height:7.6em; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-        <img src="${base}qassim-logo.png" alt="" style="height:3.875em; width:auto; max-width:20em; object-fit:contain; margin:0 2em;">
-        <div style="width:1px; height:3.25em; background:#E4E6EF; flex-shrink:0;"></div>
-        <img src="${base}chair-logo.png" alt="" style="height:4.2em; width:auto; max-width:22em; object-fit:contain; margin:0 2em;">
+    <div id="cert-canvas" style="font-size:11px; width:87.5em; height:61.875em; background:#fff; position:relative; overflow:hidden; font-family:'IBM Plex Sans Arabic',sans-serif; direction:rtl; box-sizing:border-box; color:${C.dark};">
+      <img src="${base}brand/pattern.jpg" alt="" style="position:absolute; top:0; left:0; width:100%; height:2.8em; object-fit:cover; object-position:top;">
+      <div style="position:absolute; top:4.5em; left:4.7em; right:4.7em; display:flex; justify-content:space-between; align-items:center;">
+        <img src="${base}qassim-logo.png" alt="" style="height:4.35em; width:auto;">
+        <img src="${base}brand/chair-dark.png" alt="" style="height:4.35em; width:auto;">
       </div>
-
-      <div style="height:8.9em; background:${C.dark}; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:flex-start; padding:0 4.375em; flex-shrink:0;">
-        <div style="position:absolute; top:-120%; height:340%; width:0.4375em; left:4.625em;  background:${C.gold}; opacity:.3;  transform:rotate(24deg);"></div>
-        <div style="position:absolute; top:-120%; height:340%; width:1.625em;  left:8.125em;  background:${C.gold}; opacity:.95; transform:rotate(24deg);"></div>
-        <div style="position:absolute; top:-120%; height:340%; width:0.8125em; left:11.625em; background:${C.gold}; opacity:.45; transform:rotate(24deg);"></div>
-        <div style="position:relative; z-index:2; text-align:right; max-width:60%;">
-          <div style="font-size:3.125em; font-weight:800; color:${C.gold}; line-height:1.15;">${line(brandAr)}</div>
-          <div style="font-size:1.45em; font-weight:600; color:${C.cream}; letter-spacing:.03em; margin-top:.2em; direction:ltr; text-align:right;">${esc(brandEn)}</div>
-        </div>
+      <div style="position:absolute; top:13.2em; left:8em; right:8em; text-align:center;">
+        <img src="${base}brand/wm-dark.png" alt="${esc(brandAr)}" style="height:6.1em; width:auto;">
+        <div style="font-size:2.65em; font-weight:700; color:${C.goldDeep}; margin-top:.55em; line-height:1.25;">${line(typeName)}</div>
+        <div style="font-size:${fz(1.33)}; color:${C.ink}; line-height:1.9; margin-top:1.2em;">${line(fill(intro))}</div>
+        <div style="font-size:${fz(2.8)}; font-weight:700; color:${C.dark}; margin:.25em 0 .3em; line-height:1.35;">${line(name)}</div>
+        <div style="width:9.35em; height:.25em; background:linear-gradient(90deg,#8A7426,${C.gold}); margin:0 auto .8em; border-radius:2px;"></div>
+        ${bodyLines.map(l => `<div style="font-size:${fz(1.33)}; color:${C.ink}; line-height:1.9;">${line(l)}</div>`).join("")}
       </div>
-
-      <div style="flex:1; display:flex; flex-direction:column; align-items:center; text-align:center; padding:1.9em 6.875em 1em;">
-        <div style="font-size:2.7em; font-weight:800; color:${C.dark}; margin-bottom:.75em; line-height:1.25;">${line(typeName)}</div>
-        <div style="width:7.375em; height:0.3125em; background:${C.gold}; border-radius:3px; margin-bottom:1.6em;"></div>
-        <div style="font-size:${fz(1.34)}; color:${C.ink}; line-height:1.9; margin-bottom:.3em;">${line(fill(intro))}</div>
-        <div style="font-size:${fz(1.95)}; font-weight:800; color:${C.dark}; margin:.6em 0 .8em;">${line(name)}</div>
-        ${bodyLines.map(l => `<div style="font-size:${fz(1.34)}; color:${C.ink}; line-height:1.9; margin-bottom:.5em;">${line(l)}</div>`).join("")}
-        <div style="width:100%; height:2px; background:${C.gold}; opacity:.6; margin:1.6em 0 0;"></div>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-shrink:0; padding:1.2em 6.875em 1.5em; font-size:1em; color:${C.muted};">
-        <div style="min-width:15.625em;">رمز التحقق: <bdi>${esc(code || "—")}</bdi></div>
-        <div style="text-align:center; line-height:1.85;">${line(sigLabel)}<b style="display:block; font-size:1.25em; color:${C.dark}; font-weight:700; margin-top:.25em;">${line(sigName)}</b></div>
-        <div style="min-width:15.625em; text-align:left;">${isolateNums(esc(certDate(date)))}</div>
+      <div style="position:absolute; bottom:0; left:0; right:0; height:9.35em; background:${C.dark} url('${base}brand/band.jpg') left center / cover no-repeat;"></div>
+      <div style="position:absolute; bottom:1.7em; left:5.45em; right:5.45em; display:flex; justify-content:space-between; align-items:flex-end; color:#C9CFD6; font-size:1em; line-height:1.7;">
+        <div style="text-align:center;">${line(sigLabel)}<b style="display:block; color:#fff; font-size:1.25em; font-weight:700; margin-top:.15em;">${line(sigName)}</b></div>
+        <div style="text-align:left; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45);">التاريخ: ${isolateNums(esc(certDate(date)))}<br>رمز التحقق: <bdi>${esc(code || "—")}</bdi></div>
       </div>
     </div>`;
   }

@@ -2679,7 +2679,7 @@ async function renderTeams(){
     <div id="teams-table">${skeletonRows(4)}</div>`;
 
   const { data, error } = await sb.from("teams")
-    .select("id, team_name, team_code, status, invite_code, created_at, tracks(name_ar, max_team_size), team_members(is_leader, profiles(full_name, email, organization)), submissions(id)")
+    .select("id, team_name, team_code, status, invite_code, created_at, track_id, tracks(name_ar, max_team_size), team_members(user_id, is_leader, profiles(full_name, email, organization)), submissions(id)")
     .order("created_at", {ascending:false});
 
   const box = document.getElementById("teams-table");
@@ -2727,6 +2727,78 @@ function filterTeamsView(){
 
   renderTeamsTable(filtered);
 }
+/* ---- تعديل الفرق: البيانات، القائد، نقل/إزالة الأعضاء ---- */
+async function openEditTeamModal(teamId){
+  const t = allTeamsCache.find(x => x.id === teamId); if(!t) return;
+  const { data: tracks } = await sb.from("tracks").select("id, name_ar").order("name_ar");
+  openModal(`
+    <h3>تعديل الفريق</h3>
+    <div class="field"><label>اسم الفريق</label><input id="et-name" value="${esc(t.team_name||"")}"></div>
+    <div class="field"><label>المسار</label><select id="et-track">${(tracks||[]).map(tr =>
+      `<option value="${tr.id}" ${tr.id === t.track_id ? "selected" : ""}>${esc(tr.name_ar)}</option>`).join("")}</select></div>
+    <div class="field"><label>رقم المشروع</label><input id="et-code" dir="ltr" value="${esc(t.team_code||"")}" placeholder="مثل S2-27"></div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="et-save" onclick='saveEditTeam(${jsArg(teamId)})'>حفظ</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+    </div>`);
+}
+async function saveEditTeam(teamId){
+  const name = document.getElementById("et-name").value.trim();
+  const track = document.getElementById("et-track").value || allTeamsCache.find(x => x.id === teamId)?.track_id;
+  const code = document.getElementById("et-code").value.trim();
+  if(!name) return showToast("اسم الفريق مطلوب", true);
+  const btn = document.getElementById("et-save"); if(btn) btn.disabled = true;
+  const { data, error } = await sb.rpc("admin_update_team", { p_team_id: teamId, p_name: name, p_track_id: track, p_code: code });
+  if(btn) btn.disabled = false;
+  if(error) return showToast("خطأ: " + error.message, true);
+  if(!data?.success) return showToast(data?.error || "تعذّر الحفظ", true);
+  logActivity("تعديل بيانات فريق", "team", teamId, { name, code });
+  showToast("تم حفظ بيانات الفريق"); closeModal(); renderTeams();
+}
+async function setTeamLeader(teamId, userId, name){
+  if(!confirm(`تعيين «${name}» قائدًا للفريق؟\nسيُلغى ذلك عن القائد الحالي.`)) return;
+  const { data, error } = await sb.rpc("admin_set_team_leader", { p_team_id: teamId, p_user_id: userId });
+  if(error) return showToast("خطأ: " + error.message, true);
+  if(!data?.success) return showToast(data?.error || "تعذّر الإجراء", true);
+  logActivity("تغيير قائد فريق", "team", teamId, { leader: name });
+  showToast(`أصبح ${name} قائد الفريق`); renderTeams();
+}
+async function removeTeamMember(teamId, userId, name){
+  if(!confirm(`إزالة «${name}» من الفريق؟\nيبقى حسابه ويظهر «بدون فريق».`)) return;
+  const { data, error } = await sb.rpc("admin_remove_member", { p_team_id: teamId, p_user_id: userId });
+  if(error) return showToast("خطأ: " + error.message, true);
+  if(!data?.success) return showToast(data?.error || "تعذّر الإجراء", true);
+  logActivity("إزالة عضو من فريق", "team", teamId, { member: name });
+  showToast(`أُزيل ${name} من الفريق`); renderTeams();
+}
+function openMoveMemberModal(fromTeam, userId, name){
+  const opts = allTeamsCache.filter(t => t.id !== fromTeam)
+    .sort((a,b) => (a.team_code||"").localeCompare(b.team_code||"", "en", {numeric:true}))
+    .map(t => {
+      const n = (t.team_members||[]).length, max = t.tracks?.max_team_size ?? 6;
+      return `<option value="${t.id}" ${n >= max ? "disabled" : ""}>${esc(t.team_code||"")} — ${esc(t.team_name)} (${n}/${max})${n >= max ? " — مكتمل" : ""}</option>`;
+    }).join("");
+  openModal(`
+    <h3>نقل ${esc(name)} لفريق آخر</h3>
+    <div class="field"><label>الفريق الجديد</label><select id="mv-team"><option value="">اختر الفريق…</option>${opts}</select></div>
+    <p class="hint">إن كان الفريق الجديد بلا أعضاء يصبح قائده.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="mv-save" onclick='doMoveMember(${jsArg(fromTeam)}, ${jsArg(userId)}, ${jsArg(name)})'>نقل</button>
+      <button class="btn btn-outline" onclick="closeModal()">إلغاء</button>
+    </div>`);
+}
+async function doMoveMember(fromTeam, userId, name){
+  const to = document.getElementById("mv-team").value;
+  if(!to) return showToast("اختر الفريق", true);
+  const btn = document.getElementById("mv-save"); if(btn) btn.disabled = true;
+  const { data, error } = await sb.rpc("admin_move_member", { p_user_id: userId, p_from_team: fromTeam, p_to_team: to });
+  if(btn) btn.disabled = false;
+  if(error) return showToast("خطأ: " + error.message, true);
+  if(!data?.success) return showToast(data?.error || "تعذّر النقل", true);
+  const target = allTeamsCache.find(t => t.id === to);
+  logActivity("نقل عضو بين الفرق", "team", fromTeam, { member: name, to: target?.team_code || to });
+  showToast(`نُقل ${name} إلى ${target?.team_name || "الفريق الجديد"}`); closeModal(); renderTeams();
+}
 function renderTeamsTable(data){
   const box = document.getElementById("teams-table");
   if(!data.length){ box.innerHTML = `<div class="empty-state">لا توجد نتائج مطابقة</div>`; return; }
@@ -2760,6 +2832,7 @@ function renderTeamsTable(data){
         </div>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
           ${t.status === "pending" ? `<button class="btn btn-primary btn-sm" onclick="updateTeamStatus('${t.id}', 'confirmed')">✓ اعتماد الفريق</button>` : ""}
+          <button class="btn btn-outline btn-sm" onclick='openEditTeamModal(${jsArg(t.id)})'>تعديل الفريق</button>
           <button class="btn btn-outline btn-sm" onclick='openAddMemberModal("${t.id}", ${jsArg(t.team_name)}, ${members.length}, ${t.tracks?.max_team_size ?? 99})'>+ عضو</button>
           <select onchange="if(this.value) updateTeamStatus('${t.id}', this.value)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border);font-size:12.5px;color:var(--muted)">
             <option value="">تغيير الحالة</option>
@@ -2771,13 +2844,18 @@ function renderTeamsTable(data){
         </div>
       </div>
       <table style="margin:0"><thead><tr>
-        <th style="padding:8px 22px">العضو</th><th style="padding:8px 12px">البريد الإلكتروني</th><th style="padding:8px 12px">الجهة</th>
+        <th style="padding:8px 22px">العضو</th><th style="padding:8px 12px">البريد الإلكتروني</th><th style="padding:8px 12px">الجهة</th><th style="padding:8px 12px"></th>
       </tr></thead><tbody>
         ${members.length ? members.map(m => `<tr>
           <td style="padding:8px 22px;font-size:13px">${esc(m.profiles?.full_name||"—")} ${m.is_leader ? '<span class="badge badge-gold" style="margin-right:6px">قائد</span>' : ""}</td>
           <td style="padding:8px 12px;font-size:12.5px;color:var(--muted)">${esc(m.profiles?.email||"")}</td>
           <td style="padding:8px 12px;font-size:12.5px;color:var(--muted)">${esc(m.profiles?.organization||"—")}</td>
-        </tr>`).join("") : `<tr><td colspan="3" style="padding:14px 22px;font-size:12.5px;color:var(--muted)">لا يوجد أعضاء بعد</td></tr>`}
+          <td style="padding:6px 12px;white-space:nowrap;text-align:left">
+            ${m.is_leader ? "" : `<button class="btn btn-outline btn-sm" style="width:auto;padding:4px 9px;font-size:11.5px" title="تعيين قائدًا" onclick='setTeamLeader(${jsArg(t.id)}, ${jsArg(m.user_id)}, ${jsArg(m.profiles?.full_name||"")})'>★ قائد</button>`}
+            <button class="btn btn-outline btn-sm" style="width:auto;padding:4px 9px;font-size:11.5px" onclick='openMoveMemberModal(${jsArg(t.id)}, ${jsArg(m.user_id)}, ${jsArg(m.profiles?.full_name||"")})'>نقل</button>
+            <button class="btn btn-danger btn-sm" style="width:auto;padding:4px 9px;font-size:11.5px" onclick='removeTeamMember(${jsArg(t.id)}, ${jsArg(m.user_id)}, ${jsArg(m.profiles?.full_name||"")})'>إزالة</button>
+          </td>
+        </tr>`).join("") : `<tr><td colspan="4" style="padding:14px 22px;font-size:12.5px;color:var(--muted)">لا يوجد أعضاء بعد</td></tr>`}
       </tbody></table>
     </div>
   `;}).join("");

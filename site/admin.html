@@ -3173,20 +3173,21 @@ function drawMentorshipSessions(){
         onclick="msessFilter='${k}';drawMentorshipSessions()">${k==="all" ? "الكل" : MSESS_STATE[k][0]} (${k==="all" ? msessCache.length : (counts[k]||0)})</button>`).join("")}
       <input id="msess-q" placeholder="بحث بالمرشد أو الفريق" value="${esc(q)}" oninput="drawMentorshipSessions()" style="flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit">
     </div>
-    ${msessFilter === "pending" && rows.length ? `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    ${(msessFilter === "pending" || msessFilter === "review") && rows.length ? `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <label style="display:flex;gap:6px;align-items:center;margin:0;font-size:13px"><input type="checkbox" style="width:auto" onchange="document.querySelectorAll('.msess-ck').forEach(c=>c.checked=this.checked)"> تحديد الكل</label>
       <button class="btn btn-primary btn-sm" style="width:auto" onclick="msessBulkHeld()">تأكيد انعقاد المحدد</button>
-      <span class="hint">الجلسات التي انتهى وقتها ولم يغلقها المرشد — أغلقها بعد التحقق منه أو من الفريق</span></div>` : ""}
+      <span class="hint">${msessFilter === "review" ? "جلسات أُلغيت في المنصة أو تعارض فيها بلاغ الفريق مع المرشد — «انعقدت» تعيدها جلسةً منعقدة" : "الجلسات التي انتهى وقتها ولم يغلقها المرشد — أغلقها بعد التحقق منه أو من الفريق"}</span></div>` : ""}
     <div class="card" style="padding:0;overflow:auto"><table style="margin:0"><thead><tr>
-      ${msessFilter === "pending" ? "<th></th>" : ""}<th>الموعد</th><th>المرشد</th><th>الفريق</th><th>الحالة</th><th>بلاغ الفريق</th><th>التفاصيل</th><th></th></tr></thead><tbody>
+      ${(msessFilter === "pending" || msessFilter === "review") ? "<th></th>" : ""}<th>الموعد</th><th>المرشد</th><th>الفريق</th><th>الحالة</th><th>بلاغ الفريق</th><th>التفاصيل</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr>
-        ${msessFilter === "pending" ? `<td><input type="checkbox" class="msess-ck" value="${r.booking_id}" style="width:auto"></td>` : ""}
+        ${(msessFilter === "pending" || msessFilter === "review") ? `<td><input type="checkbox" class="msess-ck" value="${r.booking_id}" style="width:auto"></td>` : ""}
         <td style="white-space:nowrap">${t(r.start_time)}–${t(r.end_time)}</td>
         <td>${esc(r.mentor_name || "—")}</td>
         <td>${r.team_code ? `<code class="tcode">${esc(r.team_code)}</code> ` : ""}${esc(r.team_name || "—")}</td>
         <td><span class="badge ${MSESS_STATE[r.state][1]}">${MSESS_STATE[r.state][0]}</span></td>
         <td style="font-size:12.5px">${r.team_report === "not_held" ? '<span style="color:#B91C1C">لم تُعقد</span>' : r.team_report === "held" ? "قيّمت الجلسة" : "—"}</td>
         <td style="font-size:12px;color:var(--muted)">${[
+          r.state === "review" && r.status === "cancelled" ? '<span style="color:#B45309">أُلغيت في المنصة — تحقّق هل انعقدت</span>' : "",
           r.not_held_reason ? `${MSESS_REASON[r.not_held_reason] || ""}${r.not_held_by ? ` (حسب ${MSESS_BY[r.not_held_by] || ""})` : ""}` : "",
           r.not_held_note ? esc(r.not_held_note) : "",
           r.state === "cancelled" && r.cancel_source ? `ألغاها: ${({team:"الفريق",mentor:"المرشد",admin:"الإدارة",system:"آلي"})[r.cancel_source] || ""}` : "",

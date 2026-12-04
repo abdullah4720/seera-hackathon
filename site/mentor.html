@@ -931,7 +931,7 @@ async function renderSlots(){
                     <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick='openNotHeldModal("${booking.id}", ${jsArg(booking.teams?.team_name || "")})'>لم تُعقد</button>`)
               : ""}
             <button class="btn btn-outline btn-sm" onclick='openFeedbackModal(${jsArg({bookingId: booking.id, teamId: booking.team_id, teamName: booking.teams?.team_name, startTime: s.start_time, endTime: s.end_time})})'>ملاحظات الجلسة</button>
-            ${new Date(s.end_time) > new Date()
+            ${new Date(s.start_time) > new Date()
               ? `<button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="cancelBookingByMentor('${booking.id}')">إلغاء الحجز</button>`
               : ""}
           </div>` : ""}

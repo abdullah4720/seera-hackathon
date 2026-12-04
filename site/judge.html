@@ -806,6 +806,8 @@ async function loadAssignments(){
   jdEvals = {};
   (evalRes.data || []).forEach(e => { jdEvals[e.team_id] = e; });
   window._comCard = await buildCommitteeCard(comRes.data?.committee_id);
+  const { data: ordSt } = await sb.from("platform_settings").select("key,value").in("key", ["judging_order_mode","judging_present_min","judging_qa_min","judging_start_at"]);
+  window._ordS = Object.fromEntries((ordSt || []).map(r => [r.key, r.value]));
 
   if(!jdProjects.some(p => p.is_assigned)){
     main.innerHTML = (window._comCard || "") + `<div class="card"><div class="empty-state">لم يتم إسناد أي مشروع لك بهذه الجولة بعد</div></div>`;
@@ -842,7 +844,7 @@ function renderJudgeList(){
   const lockNote = activeRound?.is_locked
     ? `<div class="alert" style="display:block;background:#fef3e2;color:#92600a;margin-bottom:14px"><i data-lucide="lock" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> التحكيم مقفل لهذه الجولة — يمكنك الاطلاع على تقييماتك فقط</div>` : "";
 
-  main.innerHTML = (window._comCard || "") + lockNote + buildCriteriaGuide() + `
+  main.innerHTML = (window._comCard || "") + lockNote + orderNoteHtml() + buildCriteriaGuide() + `
     <div class="card jd-progress">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div><strong style="font-size:15px">تقدّمك في التحكيم</strong>
@@ -863,6 +865,21 @@ function renderJudgeList(){
   if(window.lucide) lucide.createIcons();
 }
 
+function slotTime(n){
+  const S = window._ordS || {}; if(!S.judging_start_at || !n) return "";
+  const st = new Date(S.judging_start_at + ":00+03:00"); if(isNaN(st)) return "";
+  const m = (+S.judging_present_min || 5) + (+S.judging_qa_min || 5);
+  return new Date(st.getTime() + (n - 1) * m * 60000).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
+}
+function orderNoteHtml(){
+  const S = window._ordS || {};
+  const pm = +S.judging_present_min || 5, qm = +S.judging_qa_min || 5;
+  const rot = S.judging_order_mode === "rotating";
+  return `<div class="alert" style="display:block;background:#eef4fb;color:#1f4e79;margin-bottom:14px"><i data-lucide="clock" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i>
+    لكل مشروع <bdi>${pm}</bdi> دقائق للعرض و<bdi>${qm}</bdi> دقائق للأسئلة.
+    ${rot ? "الترتيب أدناه خاص بك: زملاؤك في اللجنة يبدؤون من مشاريع أخرى، فالتزم بترتيبك ليُقيَّم كل مشروع دون ازدحام." : "تنتقل اللجنة معًا بالترتيب أدناه."}</div>`;
+}
+
 function projectRowHtml(p, mine){
   const st = mine ? evalStatus(p) : null;
   const e = jdEvals[p.team_id];
@@ -870,6 +887,7 @@ function projectRowHtml(p, mine){
   return `<div class="card jd-row" onclick='openProject(${jsArg(p.team_id)})'>
     ${p.judging_order ? `<span class="jd-order"><bdi>${p.judging_order}</bdi></span>` : ""}
     <div style="flex:1;min-width:0">
+      ${mine && slotTime(p.judging_order) ? `<div class="hint" style="font-size:11.5px">🕒 ${slotTime(p.judging_order)}</div>` : ""}
       <div style="font-size:14.5px;font-weight:700">${p.team_code ? `<span class="tcode" style="margin-inline-end:6px">${esc(p.team_code)}</span>` : ""}${esc(p.team_name || "—")}</div>
       <div class="hint" style="margin-top:2px">${esc(p.project_title || "لم يقدّم الفريق فكرته بعد")}${p.track_name ? ` · ${esc(p.track_name)}` : ""}</div>
     </div>

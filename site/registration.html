@@ -2350,8 +2350,11 @@ async function fetchMyCommittee(teamId){
   if(!teamId) return null;
   // بلا تخزين مؤقت: الترتيب والحالة يتغيّران من لوحة التحكم
   // أثناء التحكيم، فالمشارك يرى الجديد بمجرد تحديث الصفحة.
-  const { data } = await sb.from("my_judging_position")
-    .select("*").eq("team_id", teamId).maybeSingle();
+  const [{ data }, { data: m }] = await Promise.all([
+    sb.from("my_judging_position").select("*").eq("team_id", teamId).maybeSingle(),
+    sb.from("platform_settings").select("value").eq("key", "judging_order_mode").maybeSingle(),
+  ]);
+  if(data) data._rot = m?.value === "rotating";
   return data || null;
 }
 
@@ -2363,7 +2366,9 @@ const JC_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 function jcLineHtml(c){
   if(!c?.اللجنة) return "";
-  const pos = c.ترتيبي && c.إجمالي_اللجنة
+  const pos = c._rot
+    ? " · يزوركم أعضاء اللجنة كلٌّ في وقت مختلف، فابقوا عند طاولتكم طوال فترة التحكيم"
+    : c.ترتيبي && c.إجمالي_اللجنة
     ? ` · ترتيب مشروعكم رقم ${c.ترتيبي} من ${c.إجمالي_اللجنة}`
     : "";
   const st = c.الحالة || "";

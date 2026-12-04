@@ -5262,6 +5262,84 @@ async function doResetAssignments(){
   renderCommittees();
 }
 
+/* ---------------- ترتيب التحكيم: موحّد أو متناوب ---------------- */
+async function renderJudgingOrder(){
+  const body = document.getElementById("judging-body");
+  body.innerHTML = `<div class="card"><p class="hint">جارٍ التحميل...</p></div>`;
+  const [{ data: round }, { data: st }] = await Promise.all([
+    sb.from("judging_rounds").select("id,name_ar").eq("is_active", true).order("round_order").limit(1).maybeSingle(),
+    sb.from("platform_settings").select("key,value").in("key", ["judging_order_mode","judging_present_min","judging_qa_min","judging_start_at"]),
+  ]);
+  const S = Object.fromEntries((st || []).map(r => [r.key, r.value]));
+  window._ordS = S;
+  if(!round){ body.innerHTML = `<div class="card"><div class="empty-state">لا توجد جولة تحكيم نشطة</div></div>`; return; }
+  const { data: rows, error } = await sb.rpc("judging_rotation_schedule", { p_round_id: round.id });
+  if(error){ body.innerHTML = `<div class="card"><div class="alert alert-error">${esc(error.message)}</div></div>`; return; }
+  window._ordRows = rows || [];
+  const mode = S.judging_order_mode === "rotating" ? "rotating" : "same";
+  const pm = +S.judging_present_min || 5, qm = +S.judging_qa_min || 5, slotMin = pm + qm;
+  const start = S.judging_start_at ? new Date(S.judging_start_at + ":00+03:00") : null;
+  const tm = n => start && !isNaN(start) ? new Date(start.getTime() + (n - 1) * slotMin * 60000).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+
+  const byCom = {};
+  (rows || []).forEach(r => { (byCom[r.committee_name] ||= { judges: new Map(), slots: {} });
+    const c = byCom[r.committee_name];
+    if(!c.judges.has(r.judge_id)) c.judges.set(r.judge_id, { name: r.judge_name || "—", head: r.is_head });
+    ((c.slots[r.slot] ||= {})[r.judge_id] = r); });
+
+  const tables = Object.entries(byCom).map(([name, c]) => {
+    const judges = [...c.judges.entries()];
+    const slots = Object.keys(c.slots).map(Number).sort((a, b) => a - b);
+    return `<div class="card" style="margin-bottom:12px">
+      <strong>${esc(name)}</strong> <span class="hint">· <bdi>${judges.length}</bdi> محكّمين · <bdi>${slots.length}</bdi> مشروعًا · قرابة <bdi>${slots.length * slotMin}</bdi> دقيقة</span>
+      <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>الخانة</th>${judges.map(([, j]) => `<th>${esc(j.name)}${j.head ? " ★" : ""}</th>`).join("")}</tr></thead><tbody>
+      ${slots.map(n => `<tr><td><b><bdi>${n}</bdi></b>${tm(n) ? `<br><span class="hint">${tm(n)}</span>` : ""}</td>${judges.map(([id]) => { const r = c.slots[n][id];
+        return `<td>${r ? `${r.team_code ? `<code>${esc(r.team_code)}</code> ` : ""}${esc(r.team_name || "")}` : "—"}</td>`; }).join("")}</tr>`).join("")}
+      </tbody></table></div></div>`;
+  }).join("");
+
+  body.innerHTML = `
+    <div class="card" style="margin-bottom:12px">
+      <strong>طريقة ترتيب المشاريع على المحكّمين — ${esc(round.name_ar)}</strong>
+      <div style="display:grid;gap:10px;margin-top:12px">
+        <label style="display:flex;gap:8px;align-items:flex-start;margin:0;font-weight:400"><input type="radio" name="ordmode" value="same" style="width:auto;margin-top:4px" ${mode === "same" ? "checked" : ""}>
+          <span><b>ترتيب موحّد</b> — أعضاء اللجنة ينتقلون معًا من مشروع لآخر (1 ثم 2 ثم 3…).</span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin:0;font-weight:400"><input type="radio" name="ordmode" value="rotating" style="width:auto;margin-top:4px" ${mode === "rotating" ? "checked" : ""}>
+          <span><b>ترتيب متناوب</b> — كل محكّم يبدأ من نقطة مختلفة، فلا يجتمع محكّمان عند مشروع واحد، ويقيّم كلٌّ منهم كل مشاريع لجنته.</span></label>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:14px">
+        <div><label style="display:block">دقائق العرض</label><input id="ord-pm" type="number" min="1" max="60" value="${pm}" style="width:110px"></div>
+        <div><label style="display:block">دقائق الأسئلة</label><input id="ord-qm" type="number" min="0" max="60" value="${qm}" style="width:110px"></div>
+        <div><label style="display:block">وقت بدء الخانة الأولى (اختياري)</label><input id="ord-start" type="datetime-local" value="${esc(S.judging_start_at || "")}" style="width:220px"></div>
+        <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveJudgingOrder()">حفظ</button>
+        <button class="btn btn-outline btn-sm" style="width:auto" onclick="exportJudgingOrderCSV()">تصدير الجدول CSV</button>
+      </div>
+      <p class="hint" style="margin:10px 0 0">الترتيب الأساسي لكل لجنة يُضبط من «اللجان والتعيين»، والمتناوب يُحسب منه تلقائيًا. يرى كل محكّم ترتيبه في صفحته مع مدة كل مشروع.</p>
+    </div>
+    ${tables || `<div class="card"><div class="empty-state">لم تُسنَد مشاريع للجان بعد — أسندها من «اللجان والتعيين» ثم ارجع هنا</div></div>`}`;
+}
+async function saveJudgingOrder(){
+  const mode = document.querySelector('input[name="ordmode"]:checked')?.value || "same";
+  const pm = Math.max(1, parseInt(document.getElementById("ord-pm").value, 10) || 5);
+  const qm = Math.max(0, parseInt(document.getElementById("ord-qm").value, 10) || 0);
+  const start = document.getElementById("ord-start").value || "";
+  const { error } = await sb.from("platform_settings").upsert([
+    { key: "judging_order_mode", value: mode }, { key: "judging_present_min", value: String(pm) },
+    { key: "judging_qa_min", value: String(qm) }, { key: "judging_start_at", value: start }], { onConflict: "key" });
+  if(error){ showToast("خطأ: " + error.message, true); return; }
+  logActivity("تعديل ترتيب التحكيم", "platform_settings", null, { mode, pm, qm, start });
+  showToast(mode === "rotating" ? "فُعّل الترتيب المتناوب" : "فُعّل الترتيب الموحّد");
+  renderJudgingOrder();
+}
+function exportJudgingOrderCSV(){
+  const rows = (window._ordRows || []).slice().sort((a, b) => (a.committee_name || "").localeCompare(b.committee_name || "", "ar") || a.slot - b.slot);
+  const lines = [["اللجنة","الخانة","المحكّم","رمز الفريق","الفريق"]].concat(rows.map(r => [r.committee_name || "", r.slot ?? "", r.judge_name || "", r.team_code || "", r.team_name || ""]));
+  const csv = "﻿" + lines.map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "جدول-التحكيم.csv"; a.click();
+}
+
 /* ---------------- ملفات العروض ---------------- */
 let presFilter = { com: "", missing: false };
 async function renderJudgingPresentations(){
@@ -5989,6 +6067,7 @@ async function renderJudging(){
       <div class="tab ${judgingTab==='rounds'?'active':''}" data-t="rounds">الجولات</div>
       <div class="tab ${judgingTab==='criteria'?'active':''}" data-t="criteria">المعايير</div>
       <div class="tab ${judgingTab==='committees'?'active':''}" data-t="committees">اللجان والتعيين</div>
+      <div class="tab ${judgingTab==='order'?'active':''}" data-t="order">ترتيب التحكيم</div>
       <div class="tab ${judgingTab==='presentations'?'active':''}" data-t="presentations">ملفات العروض</div>
       <div class="tab ${judgingTab==='judges'?'active':''}" data-t="judges">المحكّمون</div>
       <div class="tab ${judgingTab==='results'?'active':''}" data-t="results">النتائج المجمّعة</div>
@@ -6011,6 +6090,7 @@ async function renderJudging(){
   else if(judgingTab === "progress") renderJudgingProgress();
   else if(judgingTab === "rounds" || judgingTab === "criteria") renderJudgingRounds();
   else if(judgingTab === "presentations") renderJudgingPresentations();
+  else if(judgingTab === "order") renderJudgingOrder();
   else if(judgingTab === "assignments") renderJudgingAssignments();
   else if(judgingTab === "judges") renderJudgesManagement();
   else if(judgingTab === "summary") renderJudgingSummary();

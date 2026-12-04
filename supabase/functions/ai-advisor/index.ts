@@ -172,13 +172,13 @@ needs_specialist = true إذا كان السؤال يحتاج مرشدًا بش�
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: ANALYSIS_MODEL, max_tokens: 200, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model: ANALYSIS_MODEL, max_tokens: 400, messages: [{ role: "user", content: prompt }] }),
   });
   if (!resp.ok) { console.error("classify error", resp.status, (await resp.text()).slice(0, 300)); return null; }
   const out = await resp.json();
   const txt = (out?.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
   const m = txt.match(/\{[\s\S]*\}/);
-  if (!m) return null;
+  if (!m) { console.error("classify no json", out?.stop_reason, txt.slice(0, 200)); return null; }
   try {
     const j = JSON.parse(m[0]);
     return { topic: TOPICS.includes(j.topic) ? j.topic : "أخرى", needs_specialist: !!j.needs_specialist,
@@ -363,7 +363,7 @@ serve(async (req) => {
 
     const general = generalPrompt({ team, track: (team as any)?.tracks, submission: sub, criteria: criteria || [], customDefs,
       files: (rfiles || []).filter((f: any) => (!f.track_id && !f.team_id) || f.team_id === teamId || (!f.team_id && f.track_id === (team as any)?.track_id)) });
-    const maxTokens = mode === "evaluate" ? 2200 : 1600;
+    const maxTokens = mode === "evaluate" ? 4000 : 3000;
     const searchSetting = WEB_SEARCH_ON && String(S.ai_advisor_web_search ?? "true") === "true";
 
     // التعليمات الثابتة أولًا ثم سياق الفريق، وكلاهما قابل للتخزين المؤقت
@@ -411,29 +411,28 @@ serve(async (req) => {
           const verification = src.length ? "verified" : (HADITH_HINT.test(text) ? "unverified" : null);
 
           const t0 = Date.now();
-          const { data: saved } = await admin.from("ai_advisor_messages").insert([
-            { team_id: teamId, user_id: userId, role: "user", mode, conversation_id: conversationId, created_at: new Date(t0).toISOString(),
+          const { data: saved, error: saveErr } = await admin.from("ai_advisor_messages").insert([
+            { team_id: teamId, user_id: userId, role: "user", mode, conversation_id: conversationId, created_at: new Date(t0).toISOString(), sources_count: 0,
               content: mode === "evaluate" ? "قيّموا فكرتنا على معايير التحكيم" : question },
             { team_id: teamId, user_id: null, role: "assistant", mode, conversation_id: conversationId, content: reply,
               created_at: new Date(t0 + 5).toISOString(), sources_count: src.length, verification,
               tokens_in: usage?.input_tokens ?? null, tokens_out: usage?.output_tokens ?? null,
               cache_read: usage?.cache_read_input_tokens ?? null, cache_write: usage?.cache_creation_input_tokens ?? null },
           ]).select("id, role");
+          if (saveErr) console.error("save failed", saveErr.message);
           const assistantId = (saved || []).find((x: any) => x.role === "assistant")?.id || null;
           const userMsgId = (saved || []).find((x: any) => x.role === "user")?.id || null;
 
           console.log("advisor_call", JSON.stringify({ team: teamId, mode, search_available: searchUsed, searches: searched, sources: src.length, usage }));
-          emit({ type: "done", reply, message_id: assistantId, conversation_id: conversationId, verification,
-                 sources: src.length, remaining: Math.max(0, dailyLimit - usedToday - 1), limit: dailyLimit });
-          // التحليل بعد إغلاق البث للمشارك، فلا يؤخّره
+          // التحليل للإدارة (النص ظهر للمشارك أثناء البث؛ ننتظر ثوانيَ قليلة كحد أقصى)
           if (userMsgId && String(S.ai_advisor_analysis ?? "true") === "true") {
             const job = analyzeAndStore(admin, userMsgId, teamId, mode === "evaluate" ? "طلب تقييم مبدئي للمشروع على معايير التحكيم" : question, text)
               .catch((e) => { console.error("analysis failed", e); return false; });
-            try { (globalThis as any).EdgeRuntime?.waitUntil?.(job); } catch { /* */ }
-            try { controller.close(); } catch { /* */ }
-            await job;
-            return;
+            const okA = await Promise.race([job, new Promise((r) => setTimeout(() => r("timeout"), 8000))]);
+            console.log("analysis_result", String(okA));
           }
+          emit({ type: "done", reply, message_id: assistantId, conversation_id: conversationId, verification,
+                 sources: src.length, remaining: Math.max(0, dailyLimit - usedToday - 1), limit: dailyLimit });
         } catch (e) {
           console.error("ai-advisor stream error", e);
           emit({ type: "error", error: "حدث خطأ غير متوقع، يُرجى المحاولة مرة أخرى" });

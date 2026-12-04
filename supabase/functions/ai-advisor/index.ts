@@ -2,7 +2,7 @@
 // Edge Function: المرشد الذكي لهاكثون السيرة النبوية
 // ============================================================
 // - يتحقق من هوية المستخدم وعضويته في فريق، ويطبّق حد الاستخدام اليومي للفريق.
-// - يبني سياق الفريق (المشروع، المسار، معايير التحكيم) ويستدعي Claude.
+// - يبني سياق الفريق (المشروع، المسار، معايير التحكيم، ملفات المنصة) ويستدعي Claude.
 // - تعليمات النظام مقسّمة: (أ) الدور والأسلوب ونطاق العمل، (ب) الضوابط العلمية
 //   والشرعية وسياسة التحقق. رسالة المستخدم تُغلَّف وتُعامل كبيانات لا كتعليمات.
 // - أداة البحث على الويب مقصورة على مصادر حديثية وقرآنية وعلمية معروفة
@@ -45,8 +45,9 @@ function riyadhDayStartISO(): string {
 }
 
 // ---------------- (أ) الدور والأسلوب والنطاق + سياق الفريق ----------------
-function generalPrompt(ctx: { team: any; track: any; submission: any; criteria: any[]; customDefs: Record<string, string> }) {
-  const { team, track, submission, criteria, customDefs } = ctx;
+function generalPrompt(ctx: { team: any; track: any; submission: any; criteria: any[]; customDefs: Record<string, string>; files: any[] }) {
+  const { team, track, submission, criteria, customDefs, files } = ctx;
+  const fileList = (files || []).map((f) => `- «${f.title}»${f.description ? ` — ${String(f.description).slice(0, 200)}` : ""}`).join("\n");
   const custom = submission?.custom_fields && typeof submission.custom_fields === "object"
     ? Object.entries(submission.custom_fields)
         .filter(([, v]) => v !== null && String(v).trim() !== "")
@@ -92,6 +93,11 @@ function generalPrompt(ctx: { team: any; track: any; submission: any; criteria: 
 - عنوان المشروع: ${submission?.title || "لم يُحدَّد"}
 - وصف المشروع: ${submission?.description ? String(submission.description).slice(0, 2000) : "لم يُكتب"}
 ${custom ? `- تفاصيل إضافية من استمارة التسجيل:\n${custom}` : ""}
+
+# الملفات والقوالب المتاحة للفريق في تبويب «الملفات» بالمنصة
+${fileList || "لا توجد ملفات بعد"}
+- إذا سأل الفريق عن العرض التقديمي أو العرض الاستثماري أو بناء الشرائح، فوجّهه إلى تنزيل القالب المعتمد من تبويب «الملفات» والبناء عليه، وساعده في مضمون كل شريحة.
+- لا تصف محتوى أي ملف أو شرائحه تفصيلًا إلا بما هو مذكور هنا، ولا تفترض ما بداخله.
 
 # معايير التحكيم الرسمية (من 1 إلى 5 لكل معيار ثم تُضرب في الوزن)
 ${crit || "لم تُحدَّد بعد"}`;
@@ -263,12 +269,13 @@ serve(async (req) => {
       return json({ error: `استنفد فريقكم حد اليوم (${dailyLimit} سؤالًا)، ويتجدد الحد غدًا.`, remaining: 0 }, 429);
     }
 
-    const [{ data: team }, { data: sub }, { data: defs }, { data: round }] = await Promise.all([
+    const [{ data: team }, { data: sub }, { data: defs }, { data: round }, { data: rfiles }] = await Promise.all([
       admin.from("teams").select("id, team_name, team_code, track_id, tracks(name_ar, description, evaluation_focus)").eq("id", teamId).single(),
       admin.from("submissions").select("title, description, custom_fields").eq("team_id", teamId)
         .order("version", { ascending: false }).limit(1).maybeSingle(),
       admin.from("submission_field_definitions").select("field_key, label_ar"),
       admin.from("judging_rounds").select("id").order("is_active", { ascending: false }).order("round_order").limit(1).maybeSingle(),
+      admin.from("resource_files").select("title, description, track_id, team_id").order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).limit(20),
     ]);
     if (!team) return json({ error: "الفريق غير موجود" }, 404);
     const { data: criteria } = round?.id
@@ -293,7 +300,8 @@ serve(async (req) => {
     if (messages.length && messages[messages.length - 1].role === "user") messages.pop();
     messages.push({ role: "user", content: wrapUser(question) });
 
-    const general = generalPrompt({ team, track: (team as any)?.tracks, submission: sub, criteria: criteria || [], customDefs });
+    const general = generalPrompt({ team, track: (team as any)?.tracks, submission: sub, criteria: criteria || [], customDefs,
+      files: (rfiles || []).filter((f: any) => (!f.track_id && !f.team_id) || f.team_id === teamId || (!f.team_id && f.track_id === (team as any)?.track_id)) });
     const maxTokens = mode === "evaluate" ? 2200 : 1600;
     const searchSetting = WEB_SEARCH_ON && String(S.ai_advisor_web_search ?? "true") === "true";
 

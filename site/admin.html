@@ -5828,21 +5828,45 @@ async function renderJudgingOrder(){
   const start = S.judging_start_at ? new Date(S.judging_start_at + ":00+03:00") : null;
   const tm = n => start && !isNaN(start) ? new Date(start.getTime() + (n - 1) * slotMin * 60000).toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
 
+  window._ordRound = round;
   const byCom = {};
-  (rows || []).forEach(r => { (byCom[r.committee_name] ||= { judges: new Map(), slots: {} });
+  (rows || []).forEach(r => { (byCom[r.committee_name] ||= { id: r.committee_id, judges: new Map(), slots: {}, teams: new Map() });
     const c = byCom[r.committee_name];
-    if(!c.judges.has(r.judge_id)) c.judges.set(r.judge_id, { name: r.judge_name || "—", head: r.is_head });
+    if(!c.judges.has(r.judge_id)) c.judges.set(r.judge_id, { name: r.judge_name || "—", head: r.is_head, start: r.judge_start });
+    if(!c.teams.has(r.team_id)) c.teams.set(r.team_id, { id: r.team_id, code: r.team_code, name: r.team_name, base: r.base_order });
     ((c.slots[r.slot] ||= {})[r.judge_id] = r); });
 
+  let totalClash = 0;
   const tables = Object.entries(byCom).map(([name, c]) => {
     const judges = [...c.judges.entries()];
     const slots = Object.keys(c.slots).map(Number).sort((a, b) => a - b);
+    const teams = [...c.teams.values()].sort((a, b) => (a.base ?? 999) - (b.base ?? 999));
+    const n = teams.length;
+    const clashRows = new Set();
+    slots.forEach(sl => { const ids = judges.map(([id]) => c.slots[sl][id]?.team_id).filter(Boolean); if(new Set(ids).size !== ids.length) clashRows.add(sl); });
+    totalClash += clashRows.size;
+    const startSel = (jid, j) => mode !== "rotating" ? "" : `<div style="margin-top:6px;font-weight:400"><select style="font-size:11.5px;padding:3px 6px;width:auto;max-width:170px" onchange="setJudgeStart('${c.id}','${jid}',this.value)">
+        <option value="">يبدأ من: تلقائي</option>
+        ${teams.map(t => `<option value="${t.base}" ${j.start === t.base ? "selected" : ""}>يبدأ من ${t.base} — ${esc(t.code || t.name || "")}</option>`).join("")}
+      </select></div>`;
     return `<div class="card" style="margin-bottom:12px">
       <strong>${esc(name)}</strong> <span class="hint">· <bdi>${judges.length}</bdi> محكّمين · <bdi>${slots.length}</bdi> مشروعًا · قرابة <bdi>${slots.length * slotMin}</bdi> دقيقة</span>
-      <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>الخانة</th>${judges.map(([, j]) => `<th>${esc(j.name)}${j.head ? " ★" : ""}</th>`).join("")}</tr></thead><tbody>
-      ${slots.map(n => `<tr><td><b><bdi>${n}</bdi></b>${tm(n) ? `<br><span class="hint">${tm(n)}</span>` : ""}</td>${judges.map(([id]) => { const r = c.slots[n][id];
-        return `<td>${r ? `${r.team_code ? `<code>${esc(r.team_code)}</code> ` : ""}${esc(r.team_name || "")}` : "—"}</td>`; }).join("")}</tr>`).join("")}
-      </tbody></table></div></div>`;
+      ${clashRows.size ? `<div class="alert alert-error" style="margin:8px 0 0">تعارض: في <bdi>${clashRows.size}</bdi> خانة يجتمع محكّمان عند مشروع واحد (مظلّلة بالأحمر) — غيّر «يبدأ من» لأحدهما أو أعده «تلقائي».</div>` : ""}
+      <div style="display:grid;grid-template-columns:minmax(230px,280px) 1fr;gap:14px;margin-top:10px;align-items:start">
+        <div>
+          <div class="hint" style="margin-bottom:6px">الترتيب الأساسي للجنة (عدّله بالأسهم)</div>
+          ${teams.map((t, i) => `<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;margin-bottom:4px;font-size:12.5px">
+            <b style="min-width:20px"><bdi>${t.base ?? "—"}</bdi></b>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.code ? `<code>${esc(t.code)}</code> ` : ""}${esc(t.name || "")}</span>
+            <button class="btn btn-outline btn-sm" style="width:auto;padding:2px 8px" ${i === 0 ? "disabled" : ""} onclick="moveBaseOrder('${t.id}',${t.base},${(t.base || 1) - 1})" title="أعلى">↑</button>
+            <button class="btn btn-outline btn-sm" style="width:auto;padding:2px 8px" ${i === n - 1 ? "disabled" : ""} onclick="moveBaseOrder('${t.id}',${t.base},${(t.base || 0) + 1})" title="أسفل">↓</button>
+          </div>`).join("")}
+        </div>
+        <div style="overflow-x:auto"><table><thead><tr><th>الخانة</th>${judges.map(([id, j]) => `<th>${esc(j.name)}${j.head ? " ★" : ""}${startSel(id, j)}</th>`).join("")}</tr></thead><tbody>
+        ${slots.map(sl => `<tr ${clashRows.has(sl) ? 'style="background:#fdecec"' : ""}><td><b><bdi>${sl}</bdi></b>${tm(sl) ? `<br><span class="hint">${tm(sl)}</span>` : ""}</td>${judges.map(([id]) => { const r = c.slots[sl][id];
+          return `<td>${r ? `${r.team_code ? `<code>${esc(r.team_code)}</code> ` : ""}${esc(r.team_name || "")}` : "—"}</td>`; }).join("")}</tr>`).join("")}
+        </tbody></table></div>
+      </div></div>`;
   }).join("");
 
   body.innerHTML = `
@@ -5861,7 +5885,7 @@ async function renderJudgingOrder(){
         <button class="btn btn-primary btn-sm" style="width:auto" onclick="saveJudgingOrder()">حفظ</button>
         <button class="btn btn-outline btn-sm" style="width:auto" onclick="exportJudgingOrderCSV()">تصدير الجدول CSV</button>
       </div>
-      <p class="hint" style="margin:10px 0 0">الترتيب الأساسي لكل لجنة يُضبط من «اللجان والتعيين»، والمتناوب يُحسب منه تلقائيًا. يرى كل محكّم ترتيبه في صفحته مع مدة كل مشروع.</p>
+      <p class="hint" style="margin:10px 0 0">عدّل ترتيب مشاريع كل لجنة بالأسهم ↑↓، وفي المتناوب اختر «يبدأ من» لأي محكّم أو اتركه «تلقائي» (توزيع متساوٍ). يرى كل محكّم ترتيبه في صفحته مع مدة كل مشروع.</p>
     </div>
     ${tables || `<div class="card"><div class="empty-state">لم تُسنَد مشاريع للجان بعد — أسندها من «اللجان والتعيين» ثم ارجع هنا</div></div>`}`;
 }
@@ -5876,6 +5900,21 @@ async function saveJudgingOrder(){
   if(error){ showToast("خطأ: " + error.message, true); return; }
   logActivity("تعديل ترتيب التحكيم", "platform_settings", null, { mode, pm, qm, start });
   showToast(mode === "rotating" ? "فُعّل الترتيب المتناوب" : "فُعّل الترتيب الموحّد");
+  renderJudgingOrder();
+}
+async function moveBaseOrder(teamId, oldPos, newPos){
+  if(!newPos || newPos < 1) return;
+  const { data, error } = await sb.rpc("set_judging_order", { p_team_id: teamId, p_round_id: window._ordRound.id, p_new_pos: newPos });
+  if(error || !data?.success){ showToast(data?.error || error?.message || "تعذّر التعديل", true); return; }
+  logActivity("تعديل ترتيب التحكيم", "judge_assignments", teamId, { from: oldPos, to: newPos });
+  renderJudgingOrder();
+}
+async function setJudgeStart(comId, judgeId, val){
+  const v = val ? parseInt(val, 10) : null;
+  const { data, error } = await sb.rpc("set_judge_start", { p_committee_id: comId, p_judge_id: judgeId, p_start: v });
+  if(error || !data?.success){ showToast(data?.error || error?.message || "تعذّر الحفظ", true); return; }
+  logActivity("تعديل بداية محكّم", "committee_members", judgeId, { committee: comId, start: v });
+  showToast(v ? `يبدأ المحكّم من المشروع ${v}` : "أُعيد للتوزيع التلقائي");
   renderJudgingOrder();
 }
 function exportJudgingOrderCSV(){

@@ -7923,7 +7923,7 @@ async function exportResultsExcel(){
     ["تقرير نتائج التحكيم"],
     [""],
     ["الجهة المنظِّمة", "جامعة القصيم"],
-    ["الشريك", "إنفاذ"],
+    ["بالشراكة مع", "كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة النبوية"],
     [""],
     ["تاريخ التصدير", stampAr],
     ["الجولات المشمولة", roundsSeen.join(" · ") || "—"],
@@ -7941,7 +7941,7 @@ async function exportResultsExcel(){
     ["وثيقة داخلية — لا تُنشر قبل اعتماد النتائج وإعلانها رسميًا"]
   ];
   const wsCover = XLSX.utils.aoa_to_sheet(cover);
-  wsCover["!cols"] = [{wch:26},{wch:52}];
+  wsCover["!cols"] = [{wch:26},{wch:70}];
   wsCover["!merges"] = [
     {s:{r:0,c:0},e:{r:0,c:1}}, {s:{r:1,c:0},e:{r:1,c:1}},
     {s:{r:3,c:0},e:{r:3,c:1}}, {s:{r:14,c:0},e:{r:14,c:1}},

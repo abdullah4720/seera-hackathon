@@ -441,7 +441,8 @@
         <a data-page="judgeApps"><i data-lucide="user-plus"></i> طلبات الانضمام كمحكّم <span id="badge-judgeApps" class="nav-badge" style="display:none"></span></a>
         <a data-page="facilitatorApps"><i data-lucide="user-plus"></i> طلبات الانضمام كمنظّم <span id="badge-facilitatorApps" class="nav-badge" style="display:none"></span></a>
         <a data-page="systemCheck"><i data-lucide="stethoscope"></i> فحص النظام</a>
-        <a data-page="finalReport"><i data-lucide="file-text"></i> التقرير النهائي</a>
+        <a href="final-report.html" target="_blank" rel="noopener"><i data-lucide="book-open-check"></i> التقرير الختامي (تفاعلي)</a>
+        <a data-page="finalReport"><i data-lucide="file-text"></i> التقرير النهائي (PowerPoint)</a>
         <a data-page="activity"><i data-lucide="history"></i> سجل النشاط</a>
       </div>
     </nav>
@@ -9205,6 +9206,7 @@ const CHAIR_LOGO_B64 = "iVBORw0KGgoAAAANSUhEUgAAAbwAAAB4CAMAAAC+YLf7AAAAkFBMVEUA
 async function renderFinalReportPage(){
   const main = document.getElementById("main-content");
   main.innerHTML = `<div class="page-header"><div><h1>التقرير النهائي</h1><p>تقرير بوربوينت شامل بهوية هاكثون السيرة النبوية، يُولَّد مباشرة من البيانات الحية</p></div></div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px solid var(--gold)"><div><strong>التقرير الختامي التفاعلي</strong><p class="hint" style="margin:4px 0 0">تقرير مؤسسي شامل بـ15 قسمًا: الإحصائيات، والمرشد الذكي، وبطاقة لكل مشروع، والفائزون، ومعرض الصور — قابل للطباعة والحفظ PDF</p></div><a class="btn btn-primary" style="width:auto" href="final-report.html" target="_blank" rel="noopener">فتح التقرير الختامي</a></div>
     <div class="card">
       <h3 style="margin:0 0 10px">محتويات التقرير</h3>
       <p class="hint" style="margin-bottom:16px">الغلاف · نبذة عن البرنامج · مسارات الهاكثون · نظرة عامة · توزيع المسارات · حالة الفرق · الإرشاد والتحكيم · الشهادات الصادرة · الرضا والتقييم · لقطات من الفعالية · الختام</p>

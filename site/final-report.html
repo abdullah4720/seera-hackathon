@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التقرير الختامي | هاكثون السيرة النبوية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --navy:#28323C; --navy2:#3A4754; --ink:#4A5563; --muted:#7A8694; --line:#E6E1D3;
+  --gold:#D9A400; --gold-d:#B8860B; --gold-l:#F7C30D; --cream:#FBF7EC; --paper:#fff;
+  --teal:#1F8A87; --sand:#E9D9A6; --rust:#B5652B; --green:#2E9E6B;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;background:var(--cream);color:var(--navy);
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;line-height:1.75}
+a{color:var(--gold-d)}
+bdi{unicode-bidi:isolate}
+
+/* شريط علوي */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(40,50,60,.97);color:#fff;display:flex;align-items:center;gap:14px;
+  padding:10px clamp(14px,3vw,32px);box-shadow:0 4px 18px rgba(0,0,0,.15)}
+.topbar img{height:30px}
+.topbar .t{font-weight:600;font-size:15px;white-space:nowrap}
+.topbar .sp{flex:1}
+.tb-btn{background:transparent;border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:7px 14px;
+  font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.tb-btn.gold{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:600}
+.tb-btn:hover{filter:brightness(1.1)}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:0;max-width:1480px;margin:0 auto}
+nav.toc{position:sticky;top:56px;align-self:start;height:calc(100vh - 56px);overflow:auto;padding:22px 14px 30px;border-left:1px solid var(--line)}
+nav.toc .h{font-size:12px;color:var(--muted);margin:0 10px 8px;letter-spacing:.5px}
+nav.toc a{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px}
+nav.toc a b{color:var(--gold-d);font-weight:600;min-width:20px;font-size:12.5px}
+nav.toc a.on,nav.toc a:hover{background:#fff;color:var(--navy);box-shadow:0 1px 0 var(--line)}
+main{padding:0 clamp(14px,3vw,40px) 80px;min-width:0}
+
+/* غلاف */
+.cover{position:relative;margin:24px 0 10px;border-radius:26px;overflow:hidden;min-height:560px;color:#fff;
+  background:var(--navy) url(brand/band.jpg) left center/cover no-repeat;display:flex;flex-direction:column;justify-content:space-between;padding:34px clamp(22px,4vw,54px)}
+.cover::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(28,35,43,.25),rgba(28,35,43,.82) 75%)}
+.cover>*{position:relative}
+.cover .logos{display:flex;align-items:center;gap:18px;background:rgba(255,255,255,.95);border-radius:14px;padding:10px 18px;align-self:flex-start}
+.cover .logos img{height:46px}
+.cover .logos .sep{width:1px;height:34px;background:#d9d9d9}
+.cover h1{font-size:clamp(34px,5vw,62px);margin:0;line-height:1.2}
+.cover .wm{height:clamp(54px,7vw,84px);margin-bottom:16px}
+.cover .sub{font-size:clamp(16px,1.8vw,21px);color:#E6E9EC;margin:12px 0 0;max-width:760px}
+.cover .meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:26px;font-size:15px;color:#E6E9EC}
+.cover .meta b{display:block;color:var(--gold-l);font-size:13px;font-weight:500}
+
+/* أقسام */
+section.sec{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,3vw,40px);margin:22px 0;scroll-margin-top:70px}
+.sec-h{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.sec-h .n{width:42px;height:42px;border-radius:12px;background:var(--navy);color:var(--gold-l);display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.sec-h h2{margin:0;font-size:clamp(22px,2.4vw,30px)}
+.lead{color:var(--ink);font-size:16.5px;max-width:980px}
+h3{font-size:19px;margin:28px 0 12px;display:flex;align-items:center;gap:10px}
+h3::before{content:"";width:6px;height:20px;border-radius:3px;background:var(--gold)}
+.src{font-size:12px;color:var(--muted);margin-top:8px}
+.src::before{content:"المصدر: ";font-weight:600}
+.note{background:#FFF8E1;border:1px solid #F3E2A9;border-radius:12px;padding:12px 16px;font-size:14px;color:#6B5A1E;margin:14px 0}
+.na{color:var(--muted);font-style:normal}
+
+/* بطاقات */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px;margin:18px 0}
+.kpi{background:linear-gradient(180deg,#fff,#FCFAF4);border:1px solid var(--line);border-radius:16px;padding:16px 18px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:4px;background:var(--gold)}
+.kpi .v{font-size:34px;font-weight:700;line-height:1.15;color:var(--navy);font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:15px;color:var(--muted);font-weight:500}
+.kpi .k{font-size:13.5px;color:var(--ink)}
+.kpi.dark{background:var(--navy);border-color:var(--navy)}.kpi.dark .v{color:var(--gold-l)}.kpi.dark .k{color:#D5DCE3}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fff;min-width:0}
+.card h4{margin:0 0 10px;font-size:16px}
+.chart{position:relative;height:270px}
+.chart.sm{height:220px}.chart.lg{height:330px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{padding:9px 10px;border-bottom:1px solid #F0EBDD;text-align:right;vertical-align:top}
+table.t th{background:#F7F2E4;font-weight:600;color:var(--navy);position:sticky;top:0}
+table.t td.num,table.t th.num{text-align:center;font-variant-numeric:tabular-nums}
+.tbl-wrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.bar-row{display:grid;grid-template-columns:minmax(120px,240px) 1fr 96px;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.bar-row .b{height:12px;border-radius:99px;background:#F1ECDD;overflow:hidden}
+.bar-row .b i{display:block;height:100%;border-radius:99px;background:linear-gradient(270deg,var(--gold),var(--gold-l))}
+.bar-row .c{white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums;color:var(--ink)}
+ul.obj{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ul.obj li{border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 14px;display:flex;gap:12px;background:#fff}
+ul.obj li>b{flex:none;width:30px;height:30px;border-radius:9px;background:#FFF4CC;color:var(--gold-d);display:flex;align-items:center;justify-content:center}
+
+/* المسارات */
+.track{border-radius:18px;padding:22px;border:1px solid var(--line);background:linear-gradient(160deg,#fff,#FBF5E3)}
+.track .code{display:inline-block;background:var(--navy);color:var(--gold-l);border-radius:8px;padding:2px 10px;font-size:12.5px;font-weight:600}
+.track h4{font-size:21px;margin:10px 0 6px}
+.track .nums{display:flex;gap:22px;flex-wrap:wrap;margin:14px 0}
+.track .nums div b{display:block;font-size:28px;color:var(--navy)}
+.track .nums div{font-size:13px;color:var(--muted)}
+
+/* الخط الزمني */
+.tl{position:relative;margin:20px 0;padding-inline-start:34px}
+.tl::before{content:"";position:absolute;top:6px;bottom:6px;inset-inline-start:13px;width:3px;background:linear-gradient(var(--gold),var(--navy));border-radius:3px}
+.tl-item{position:relative;margin-bottom:20px}
+.tl-item::before{content:"";position:absolute;inset-inline-start:-28px;top:8px;width:17px;height:17px;border-radius:50%;background:#fff;border:4px solid var(--gold)}
+.tl-item .d{font-size:13px;color:var(--gold-d);font-weight:600}
+.tl-item h4{margin:2px 0 6px;font-size:17px}
+.tl-item .box{border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:#fff}
+.tl-item .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{background:#F7F2E4;border-radius:99px;padding:3px 12px;font-size:13px;color:var(--navy)}
+.chip b{color:var(--gold-d)}
+.tl-photos{display:flex;gap:8px;margin-top:10px;overflow:auto}
+.tl-photos img{height:90px;border-radius:10px;cursor:zoom-in}
+
+/* المشاريع */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;position:sticky;top:56px;background:#fff;padding:10px 0;z-index:5}
+.filters input,.filters select{font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--navy)}
+.filters input{flex:1;min-width:200px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.pcard{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .15s, box-shadow .15s}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(40,50,60,.09)}
+.pcard .img{height:120px;background:linear-gradient(135deg,rgba(40,50,60,.92),rgba(40,50,60,.7)),url(brand/band.jpg) left center/cover;position:relative;display:flex;align-items:flex-end;padding:10px 14px;color:#fff}
+.pcard .img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.9}
+.pcard .img .code{position:relative;background:rgba(0,0,0,.45);border-radius:7px;padding:1px 9px;font-size:12.5px}
+.pcard .body{padding:12px 14px 14px;flex:1;display:flex;flex-direction:column;gap:6px}
+.pcard h5{margin:0;font-size:16px;line-height:1.45}
+.pcard p{margin:0;font-size:13px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pcard .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tag{font-size:11.5px;border-radius:7px;padding:2px 8px;background:#F1EEE4;color:var(--ink)}
+.tag.win{background:var(--gold);color:var(--navy);font-weight:600}
+.tag.abs{background:#F4E2DA;color:var(--rust)}
+.tag.ok{background:#E3F2EA;color:#22704D}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+
+/* الفائزون */
+.winners{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.wtrack{border-radius:18px;background:var(--navy);color:#fff;padding:22px;background-image:radial-gradient(500px 250px at 80% -10%,rgba(247,195,13,.18),transparent)}
+.wtrack h4{margin:0 0 14px;color:var(--gold-l);font-size:18px}
+.wrow{display:flex;gap:14px;align-items:center;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:8px;cursor:pointer}
+.wrow .m{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;background:rgba(255,255,255,.1)}
+.wrow.r1 .m{background:linear-gradient(135deg,#F7C30D,#D9A400);color:var(--navy)}
+.wrow.r2 .m{background:linear-gradient(135deg,#E5E7EB,#AEB6BF);color:var(--navy)}
+.wrow.r3 .m{background:linear-gradient(135deg,#E2A36B,#B5652B);color:#fff}
+.wrow .x{flex:1;min-width:0}
+.wrow .x b{display:block;font-size:15.5px}
+.wrow .x span{font-size:12.5px;color:#C9D1D9}
+.wrow .s{font-variant-numeric:tabular-nums;color:var(--gold-l);font-weight:700}
+
+/* المرشد الذكي */
+.ai-hero{border-radius:20px;background:linear-gradient(135deg,var(--navy),#1E262E);color:#fff;padding:26px;display:grid;grid-template-columns:1.2fr 1fr;gap:22px}
+.ai-hero p{color:#D5DCE3}
+.flow{display:flex;flex-direction:column;gap:10px}
+.flow div{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 14px;font-size:14px;border-inline-start:3px solid var(--gold-l)}
+.q-list{list-style:none;padding:0;margin:0}
+.q-list li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-bottom:1px solid #F0EBDD;font-size:14.5px}
+.q-list li b{margin-inline-start:auto;background:#FFF4CC;color:var(--gold-d);border-radius:99px;padding:1px 11px;font-size:13px;white-space:nowrap}
+
+/* المعرض */
+.gal-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.gal-tabs button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 14px;cursor:pointer}
+.gal-tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.gallery figure{margin:0;border-radius:12px;overflow:hidden;background:#eee;position:relative;cursor:zoom-in}
+.gallery img{width:100%;height:160px;object-fit:cover;display:block}
+.gallery figcaption{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:12.5px;padding:18px 10px 7px}
+.gallery .del{position:absolute;top:6px;left:6px;background:rgba(181,101,43,.9);color:#fff;border:0;border-radius:7px;font-size:12px;padding:2px 8px;cursor:pointer}
+.uploader{border:1.5px dashed var(--gold);border-radius:14px;padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#FFFCF2;margin-bottom:14px}
+.uploader select,.uploader input[type=text]{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:9px}
+.btn{font:inherit;font-size:14px;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;background:var(--navy);color:#fff}
+.btn.gold{background:var(--gold);color:var(--navy);font-weight:600}
+.btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+
+/* نافذة */
+.modal{position:fixed;inset:0;background:rgba(22,29,36,.72);z-index:100;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:22px;max-width:980px;width:100%;overflow:hidden;position:relative}
+.modal .x{position:absolute;top:12px;left:12px;z-index:3;background:#fff;border:0;border-radius:50%;width:38px;height:38px;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.pd-head{background:linear-gradient(135deg,var(--navy),#3A4754);color:#fff;padding:26px 28px}
+.pd-head h3{color:#fff;margin:6px 0;font-size:24px}.pd-head h3::before{display:none}
+.pd-body{padding:22px 28px 28px}
+.pd-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pd-f{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#FDFBF6}
+.pd-f.full{grid-column:1/-1}
+.pd-f .l{font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.pd-f .v{font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pd-imgs{display:flex;gap:10px;overflow:auto;margin:10px 0}
+.pd-imgs img{height:170px;border-radius:12px;cursor:zoom-in}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;display:none;align-items:center;justify-content:center;flex-direction:column}
+.lb.on{display:flex}
+.lb img{max-width:92vw;max-height:82vh;border-radius:10px}
+.lb .cap{color:#fff;margin-top:12px;font-size:15px}
+.lb button{position:absolute;background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:50%;width:48px;height:48px;font-size:24px;cursor:pointer}
+.lb .p{right:20px}.lb .nx{left:20px}.lb .c{top:18px;left:18px}
+
+.loading{min-height:60vh;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:18px}
+footer.end{margin:30px 0;text-align:center;color:var(--muted);font-size:13px}
+
+@media (max-width:1050px){.layout{grid-template-columns:1fr}nav.toc{display:none}.grid3{grid-template-columns:1fr 1fr}}
+.cover .logos{max-width:100%;flex-wrap:wrap}@media (max-width:760px){.cover .logos .sep{display:none}}.cover .logos img{max-width:42vw;height:auto;max-height:46px}
+@media (max-width:760px){.topbar{gap:8px;padding:8px 10px}.tb-btn{padding:6px 10px;font-size:12.5px}.topbar .adm{display:none}.cover .meta{gap:14px}.grid2,.grid3,.winners,.ai-hero,ul.obj,.pd-grid{grid-template-columns:1fr}.cover{min-height:480px}.topbar .t{display:none}
+  .bar-row{grid-template-columns:100px 1fr 84px;font-size:13px}}
+
+/* الطباعة / PDF */
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:12px}
+  .topbar,nav.toc,.filters,.uploader,.gallery .del,.no-print{display:none!important}
+  .layout{display:block}
+  main{padding:0}
+  section.sec{border:0;padding:0;margin:0 0 10mm;break-inside:auto;page-break-before:always}
+  section.sec#s-summary{page-break-before:auto}
+  table.t th{position:static}
+  .pgrid,#p-count{display:none!important}
+  .cover{page-break-after:always;min-height:250mm;border-radius:0;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .kpi,.card,.track,.wtrack,.ai-hero,.pcard,.tl-item{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wtrack,.ai-hero,.kpi.dark,.sec-h .n,.pcard .img{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .tbl-wrap{max-height:none;overflow:visible}
+  .print-projects{display:block!important}
+  .chart{height:230px}
+}
+.print-projects{display:none}
+.pp{break-inside:avoid;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:11.5px}
+.pp b{font-size:13px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <img src="brand/wm-white.png" alt="">
+  <div class="t">التقرير الختامي</div>
+  <div class="sp"></div>
+  <button class="tb-btn no-print" onclick="load(true)">تحديث البيانات</button>
+  <button class="tb-btn gold no-print" onclick="exportPdf()">طباعة / حفظ PDF</button>
+  <button class="tb-btn no-print adm" onclick="location.href='admin.html'">لوحة الإدارة</button>
+</div>
+<div id="app"><div class="loading">جارٍ تحميل التقرير من قاعدة البيانات…</div></div>
+
+<div class="modal" id="pmodal" onclick="if(event.target===this)closeP()"><div class="box"><button class="x" onclick="closeP()">×</button><div id="pbox"></div></div></div>
+<div class="lb" id="lb"><button class="c" onclick="lbClose()">×</button><button class="p" onclick="lbGo(-1)">›</button><img id="lb-img" alt=""><div class="cap" id="lb-cap"></div><button class="nx" onclick="lbGo(1)">‹</button></div>
+
+<script>
+const CFG = window.SEERA_CONFIG;
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+const STORE = CFG.SUPABASE_URL + "/storage/v1/object/public/";
+let R = null, IMGS = {}, GAL = [], S = {}, charts = [];
+const CHAIR = "كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة والرسول صلى الله عليه وسلم";
+const GAL_CATS = ["الإعلان والتعريف","استقبال المشاركين","الافتتاح","ورش التدريب","جلسات الإرشاد","عمل الفرق وتطوير المشاريع","المرشد الذكي","التحكيم","الحفل الختامي","التكريم","صور جماعية"];
+const PAL = ["#28323C","#D9A400","#1F8A87","#B5652B","#8FA6BC","#E9D9A6","#5B6B7A","#F7C30D","#2E9E6B","#A08C5B"];
+
+/* ---------- أدوات ---------- */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = n => n == null || isNaN(n) ? "—" : Number(n).toLocaleString("en-US");
+const pct = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
+const NA = '<i class="na">غير متاح</i>';
+const val = v => (v == null || String(v).trim() === "" || /^(لا يوجد|-|—)$/.test(String(v).trim())) ? NA : esc(v);
+const dAr = d => d ? new Date(d).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" }) : "—";
+const tAr = d => d ? new Date(d).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+function merge(list, map){ const o = {}; (list || []).forEach(({ k, n }) => { const key = map(k); o[key] = (o[key] || 0) + n; }); return o; }
+const sortEntries = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+
+function normCity(c){
+  const s = String(c || "").trim().replace(/\s+/g, " ");
+  if(!s || s === "غير محدد") return "غير محدد";
+  if(/بريد[ةه]|buraid/i.test(s)) return "بريدة";
+  if(/^qassim$/i.test(s)) return "القصيم (دون تحديد المدينة)";
+  if(/[اأ]سياح/.test(s)) return "الأسياح";
+  if(/النبهاني/.test(s)) return "النبهانية";
+  if(/عنيز/.test(s)) return "عنيزة";
+  if(/الرس/.test(s)) return "الرس";
+  if(/البدا[ئي]ع/.test(s)) return "البدائع";
+  if(/الخبراء/.test(s)) return "رياض الخبراء";
+  if(/المذنب/.test(s)) return "المذنب";
+  if(/البكيري/.test(s)) return "البكيرية";
+  if(/^القصيم$/.test(s)) return "القصيم (دون تحديد المدينة)";
+  return s;
+}
+function normOrg(o){
+  const s = String(o || "").trim();
+  if(!s || s === "غير محدد") return "غير محدد";
+  if(/جامع[ةه]\s*القصيم/.test(s)) return "جامعة القصيم";
+  if(/^(طالب )?(حكومي \/ )?ثانو(ي|ية|يه)$/.test(s)) return "مدرسة ثانوية (دون تحديد الاسم)";
+  return s;
+}
+function orgType(o){
+  const s = String(o || "");
+  if(!s || s === "غير محدد") return "غير محدد";
+  if(/جامع/.test(s)) return "جامعات";
+  if(/ثانو|مدرس|مدارس|مجمع|متوسط|ابتدا|تعليم|حكومي/.test(s)) return "مدارس التعليم العام";
+  return "جهات أخرى";
+}
+function normCat(c){
+  if(/جامعي/.test(c)) return "طالب جامعي";
+  if(/تعليم عام|ثانوي/.test(c)) return "طالب تعليم عام";
+  if(/خريج/.test(c)) return "خريج";
+  if(c === "طالب") return "طالب (دون تحديد المرحلة)";
+  if(c === "غير محدد") return "غير محدد";
+  return "أخرى";
+}
+function productType(f){
+  const t = `${f?.digital_format || ""} ${f?.project_type || ""}`;
+  if(/لعب/.test(t)) return "لعبة تفاعلية";
+  if(/جهاز/.test(t)) return "جهاز أو حل مادي";
+  if(/تطبيق/.test(t) && !/منص|موقع/.test(t)) return "تطبيق جوال";
+  if(/بودكاست|فيديو|مرئي|صوتي|إعلامي|اعلامي/.test(t)) return "محتوى مرئي أو صوتي";
+  if(/منص|موقع|ويب/.test(t)) return "موقع أو منصة ويب";
+  if(/تطبيق/.test(t)) return "تطبيق جوال";
+  return "غير محدد";
+}
+function readiness(f){
+  const link = String(f?.prototype_link || "");
+  if(/^https?:\/\//i.test(link.trim())) return "نموذج أولي قابل للتجربة";
+  if(f?.has_prototype === true || f?.has_prototype === "true" || f?.has_prototype === "نعم") return "نموذج أولي (بلا رابط منشور)";
+  return "فكرة / تصميم مبدئي";
+}
+const PLACE = ["", "المركز الأول", "المركز الثاني", "المركز الثالث", "المركز الرابع", "المركز الخامس"];
+
+/* ---------- تحميل ---------- */
+async function load(force){
+  const app = document.getElementById("app");
+  const { data: ses } = await sb.auth.getSession();
+  if(!ses?.session){ app.innerHTML = `<div class="loading">يلزم تسجيل الدخول بحساب الإدارة — <a href="admin.html">الدخول</a></div>`; return; }
+  if(force) app.innerHTML = `<div class="loading">جارٍ تحديث البيانات…</div>`;
+  const [rep, img, st] = await Promise.all([
+    sb.rpc("get_final_report"),
+    sb.rpc("get_report_project_images"),
+    sb.from("platform_settings").select("key,value").in("key", ["report_gallery","ai_advisor_daily_limit","ai_advisor_web_search","rankings_published","judging_order_mode"])
+  ]);
+  if(rep.error){ app.innerHTML = `<div class="loading">تعذّر تحميل التقرير: ${esc(rep.error.message)}</div>`; return; }
+  R = rep.data; IMGS = img.data || {};
+  S = Object.fromEntries((st.data || []).map(r => [r.key, r.value]));
+  try{ GAL = JSON.parse(S.report_gallery || "[]"); }catch{ GAL = []; }
+  render();
+}
+
+/* ---------- العرض ---------- */
+const SECTIONS = [
+  ["s-summary","الملخص التنفيذي"],["s-about","نبذة وأهداف"],["s-tracks","مسارات الهاكثون"],["s-journey","رحلة الهاكثون"],
+  ["s-stats","الإحصائيات والمؤشرات"],["s-ai","المرشد الذكي"],["s-mentor","الإرشاد والتحكيم"],["s-projects","المشاريع المشاركة"],
+  ["s-winners","الفائزون"],["s-partners","الشركاء"],["s-gallery","التوثيق المصوّر"],["s-impact","النتائج والأثر"],
+  ["s-reco","التوصيات"],["s-end","الخاتمة"],["s-sources","مصادر البيانات"]
+];
+function secHead(i, t, lead){ return `<div class="sec-h"><div class="n">${i}</div><h2>${t}</h2></div>${lead ? `<p class="lead">${lead}</p>` : ""}`; }
+function kpi(v, k, dark, suf){ return `<div class="kpi ${dark ? "dark" : ""}"><div class="v"><bdi>${v}</bdi>${suf ? ` <small>${suf}</small>` : ""}</div><div class="k">${k}</div></div>`; }
+function bars(obj, total){ const t = total || sum(obj); const max = Math.max(1, ...Object.values(obj));
+  return sortEntries(obj).map(([k, n]) => `<div class="bar-row"><span>${esc(k)}</span><div class="b"><i style="width:${n / max * 100}%"></i></div><span class="c"><bdi>${fmt(n)}</bdi>${t ? ` <small style="color:var(--muted)">(${pct(n, t)}٪)</small>` : ""}</span></div>`).join(""); }
+
+function render(){
+  charts.forEach(c => c.destroy()); charts = [];
+  const P = R.projects || [];
+  const tracks = R.tracks || [];
+  const totalPart = R.participants;
+  const approved = P.filter(p => p.approved);
+  const winners = approved.filter(p => p.rank && p.rank <= 5);
+  const absent = P.filter(p => p.absent).length;
+  const att = (R.sessions || []).map(s => s.attended);
+  const cat = merge(Object.entries(R.category || {}).map(([k, n]) => ({ k, n })), normCat);
+  const orgT = merge(R.orgs, orgType);
+  const ptypes = {}; P.forEach(p => { const t = productType(p.fields); ptypes[t] = (ptypes[t] || 0) + 1; });
+  const ready = {}; P.forEach(p => { const t = readiness(p.fields); ready[t] = (ready[t] || 0) + 1; });
+  const ai = R.ai || {};
+  const days = (R.program_days || []);
+  const judgingDay = days.find(d => d.phase === "judging");
+  const genAt = new Date(R.generated_at);
+  window._P = P;
+
+  document.getElementById("app").innerHTML = `
+  <div class="layout">
+    <nav class="toc"><div class="h">محتويات التقرير</div>
+      ${SECTIONS.map(([id, t], i) => `<a href="#${id}"><b>${i + 1}</b>${t}</a>`).join("")}
+    </nav>
+    <main>
+      <!-- الغلاف -->
+      <div class="cover" id="cover">
+        <div class="logos"><img src="qassim-logo.png" alt="جامعة القصيم"><span class="sep"></span><img src="brand/chair-dark.png" alt="${esc(CHAIR)}"></div>
+        <div>
+          <img class="wm" src="brand/wm-white.png" alt="هاكثون السيرة النبوية">
+          <h1>التقرير الختامي<br>لهاكثون السيرة النبوية</h1>
+          <p class="sub">توثيق شامل لرحلة الهاكثون منذ التسجيل حتى التحكيم والتكريم: الأرقام والمشاريع والإرشاد والمرشد الذكي والأثر.</p>
+          <div class="meta">
+            <div><b>الفترة</b>3 – 5 ديسمبر 2026م</div>
+            <div><b>الجهة المنظمة</b>جامعة القصيم</div>
+            <div><b>بالشراكة مع</b>${esc(CHAIR)}</div>
+            <div><b>تاريخ إصدار البيانات</b>${dAr(genAt)} · ${tAr(genAt)}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1 الملخص التنفيذي -->
+      <section class="sec" id="s-summary">${secHead(1, "الملخص التنفيذي")}
+        <p class="lead">نظّمت جامعة القصيم بالشراكة مع ${esc(CHAIR)} <b>هاكثون السيرة النبوية</b> خلال الفترة من 3 إلى 5 ديسمبر 2026م، لتمكين طلاب وطالبات المرحلتين الثانوية والجامعية في منطقة القصيم من إعادة تقديم السيرة النبوية بأدوات العصر، وتحويل القيم والمواقف النبوية إلى مشاريع رقمية تفاعلية، عبر مسارين: <b>${tracks.map(t => esc(t.name)).join("</b> و<b>")}</b>.</p>
+        <p class="lead">شارك في الهاكثون <b><bdi>${fmt(totalPart)}</bdi></b> مشاركًا ومشاركة ضمن <b><bdi>${fmt(R.teams)}</bdi></b> فريقًا معتمدًا، قدّم <b><bdi>${fmt(R.teams_with_submission)}</bdi></b> منها مشاريع مكتملة البيانات، ووصل <b><bdi>${fmt(R.projects_judged)}</bdi></b> مشروعًا إلى التحكيم النهائي أمام <b><bdi>${fmt(R.judges)}</bdi></b> محكّمًا في <b><bdi>${fmt(R.committees)}</bdi></b> لجان. ودعم الفرقَ <b><bdi>${fmt(R.mentors)}</bdi></b> مرشدًا عبر <b><bdi>${fmt(R.sessions_held)}</bdi></b> جلسة إرشادية، إلى جانب <b>المرشد الذكي</b> الذي أجاب عن <b><bdi>${fmt(ai.questions)}</bdi></b> سؤالًا من <b><bdi>${fmt(ai.teams)}</bdi></b> فريقًا. وبلغ متوسط رضا المشاركين عن التجربة العامة <b><bdi>${(R.survey?.questions || []).find(q => /تجربتك العامة/.test(q.label))?.avg ?? "—"}</bdi> من 10</b>.</p>
+        <div class="kpis">
+          ${kpi(fmt(R.registered_accounts), "حساب مشارك مسجّل في المنصة", true)}
+          ${kpi(fmt(totalPart), "مشارك فعلي في الفرق المعتمدة", true)}
+          ${kpi(fmt(R.teams), "فريقًا معتمدًا", true)}
+          ${kpi(fmt(R.teams_with_submission), "مشروعًا مقدّمًا")}
+          ${kpi(fmt(R.projects_judged), "مشروعًا محكّمًا")}
+          ${kpi(fmt(R.judges), "محكّمًا")}
+          ${kpi(fmt(R.mentors), "مرشدًا")}
+          ${kpi(fmt(R.sessions_held), "جلسة إرشاد منعقدة")}
+          ${kpi(fmt(ai.questions), "سؤالًا للمرشد الذكي")}
+          ${kpi(fmt(R.prototypes), "مشروعًا بنموذج أولي")}
+          ${kpi(R.survey?.nps ?? "—", "متوسط مؤشر الرضا", false, "/ 10")}
+          ${kpi(fmt(sum(R.certificates)), "شهادة صادرة")}
+        </div>
+        <h3>أبرز المخرجات</h3>
+        <ul class="obj">
+          <li><b>1</b><div><b>${fmt(R.teams_with_submission)} مشروعًا رقميًا</b> في خدمة السيرة النبوية، منها ${fmt(R.prototypes)} بنموذج أولي و${fmt(R.prototype_links)} بنموذج منشور قابل للتجربة برابط.</div></li>
+          <li><b>2</b><div><b>تحكيم فردي متناوب</b> لـ${fmt(R.projects_judged)} مشروعًا بـ${fmt(R.evaluations)} تقييمًا مستقلًا وفق ${fmt((R.criteria || []).length)} معايير موزونة، واعتماد ${fmt(R.approved)} نتيجة.</div></li>
+          <li><b>3</b><div><b>منظومة إرشاد بشري</b> غطّت ${fmt(R.teams_mentored)} فريقًا بـ${fmt(R.mentoring_hours)} ساعة إرشاد، بتقييم ${R.mentor_rating?.avg ?? "—"} من 5.</div></li>
+          <li><b>4</b><div><b>مرشد ذكي</b> متاح على مدار الساعة استخدمه ${fmt(ai.users)} مشاركًا من ${fmt(ai.teams)} فريقًا، بينها ${fmt(ai.evaluations)} عملية تقييم ذاتي للفكرة على معايير التحكيم.</div></li>
+        </ul>
+      </section>
+
+      <!-- 2 نبذة وأهداف -->
+      <section class="sec" id="s-about">${secHead(2, "نبذة عن الهاكثون وأهدافه",
+        "يأتي الهاكثون لتمكين الطلاب والطالبات من إعادة اكتشاف السيرة النبوية بلغة العصر وأدواته، وتحويل القيم والمواقف النبوية إلى مشاريع رقمية مبتكرة وتفاعلية، في إطار شراكة أكاديمية تتصل بمستهدفات رؤية المملكة 2030 في تنمية القدرات البشرية والابتكار.")}
+        <div class="grid3" style="margin:16px 0">
+          <div class="card"><h4>الجهة المنظمة</h4>جامعة القصيم — مركز الابتكار والملكية الفكرية</div>
+          <div class="card"><h4>الشراكة</h4>${esc(CHAIR)}</div>
+          <div class="card"><h4>الفئة المستهدفة</h4>طلاب وطالبات المرحلتين الثانوية والجامعية في منطقة القصيم، بفرق من 2 إلى 5 أعضاء تضم عضوًا جامعيًا واحدًا على الأقل.</div>
+        </div>
+        <h3>أهداف الهاكثون</h3>
+        <ul class="obj">
+          ${["اكتشاف المواهب الطلابية وتطويرها في المجالات الثقافية والإبداعية المرتبطة بالسيرة النبوية.",
+             "غرس قيم السيرة النبوية في وجدان الطلاب، وتعزيز الوعي برسالة النبي ﷺ في ضوء معطيات العصر.",
+             "تعزيز الانتماء للهوية الإسلامية بفهم السيرة نموذجًا إنسانيًا عالميًا.",
+             "ربط السيرة النبوية بالتقنية والابتكار عبر مشاريع رقمية تترجم القيم إلى تطبيقات حياتية.",
+             "بناء جيل واعٍ قادر على التعبير عن إرثه النبوي بلغة العصر وأدواته.",
+             "تحفيز التعاون والتنافس الإيجابي بين فرق طلابية تجمع مهارات البرمجة والتصميم والبحث والقيادة."]
+            .map((t, i) => `<li><b>${i + 1}</b><div>${t}</div></li>`).join("")}
+        </ul>
+        <h3>ما قدّمه الهاكثون للمشاركين</h3>
+        <div class="kpis">${["برامج تدريبية","جلسات إرشادية واستشارية","مرشد ذكي على مدار الساعة","جوائز تشجيعية","ربط مع البرامج الوطنية","شهادات موثّقة برمز تحقق"].map(t => `<div class="kpi"><div class="k" style="font-size:15px;color:var(--navy);font-weight:600">${t}</div></div>`).join("")}</div>
+        <p class="src">الموقع الرسمي للهاكثون events.qu.edu.sa/hackathonpb، وإعدادات المنصة</p>
+      </section>
+
+      <!-- 3 المسارات -->
+      <section class="sec" id="s-tracks">${secHead(3, "مسارات الهاكثون", "توزّعت الفرق على مسارين متكاملين؛ الأول يحاكي محطات السيرة في تجربة تفاعلية، والثاني يُنتج محتوى رقميًا مركّزًا يبرز قيمة نبوية واحدة.")}
+        <div class="grid2" style="margin-top:16px">
+          ${tracks.map((t, i) => {
+            const tp = P.filter(p => p.track === t.name);
+            const tt = {}; tp.forEach(p => { const k = productType(p.fields); tt[k] = (tt[k] || 0) + 1; });
+            const top = tp.filter(p => p.approved && p.rank && p.rank <= 3).sort((a, b) => a.rank - b.rank);
+            const extra = i === 0
+              ? "يركّز على تصميم مشاريع تفاعلية تحاكي محطات من السيرة النبوية — كالهجرة وبناء المجتمع في المدينة — عبر ألعاب تعليمية أو مواقع تفاعلية أو محاكاة، مع إبراز القيم التربوية المستفادة وتقديم نموذج أولي."
+              : "يركّز على إنتاج محتوى رقمي قصير عالي الجودة يبرز قيمة نبوية أو موقفًا من السيرة بأسلوب عصري — فيديو، أو بودكاست قصصي لا يتجاوز 5 دقائق، أو إنفوجرافيك تفاعلي، أو لعبة مصغّرة.";
+            return `<div class="track">
+              <span class="code">${esc(t.code || "")}</span>
+              <h4>${esc(t.name)}</h4>
+              <p style="margin:0;color:var(--ink)">${esc(t.desc || "")}</p>
+              <p style="margin:8px 0 0;color:var(--ink);font-size:14px">${extra}</p>
+              <div class="nums">
+                <div><b><bdi>${fmt(t.teams)}</bdi></b>فريقًا · <bdi>${pct(t.teams, R.teams)}</bdi>٪</div>
+                <div><b><bdi>${fmt(t.participants)}</bdi></b>مشاركًا</div>
+                <div><b><bdi>${fmt(t.submissions)}</bdi></b>مشروعًا مقدّمًا</div>
+              </div>
+              <div style="font-size:13px;color:var(--muted);margin-bottom:6px">توزيع المخرجات</div>
+              ${bars(tt)}
+              ${top.length ? `<div style="font-size:13px;color:var(--muted);margin:14px 0 6px">أبرز المشاريع (المراكز المعتمدة)</div>
+                ${top.map(p => `<div class="chip" style="display:inline-block;margin:3px;cursor:pointer" onclick="openP('${p.id}')"><b>${PLACE[p.rank]}</b> · ${esc(p.title)}</div>`).join("")}` : ""}
+            </div>`; }).join("")}
+        </div>
+        <div class="grid2" style="margin-top:18px">
+          <div class="card"><h4>حصة كل مسار من الفرق والمشاركين</h4><div class="chart sm"><canvas id="c-tracks"></canvas></div></div>
+          <div class="card"><h4>استخدام المرشد الذكي حسب المسار</h4><div class="chart sm"><canvas id="c-ai-tracks"></canvas></div></div>
+        </div>
+        <p class="src">جداول tracks و teams و team_members و submissions و ai_advisor_messages</p>
+      </section>
+
+      <!-- 4 الرحلة -->
+      <section class="sec" id="s-journey">${secHead(4, "رحلة الهاكثون ومراحل التنفيذ", "تسلسل زمني لمراحل الهاكثون مع مؤشرات كل مرحلة من بيانات المنصة. تظهر صور كل مرحلة تلقائيًا عند إضافتها في قسم التوثيق المصوّر.")}
+        <div class="tl">${journey().map(s => `<div class="tl-item"><div class="d">${s.d}</div><h4>${s.t}</h4><div class="box">${s.b}
+          ${s.chips?.length ? `<div class="chips">${s.chips.map(c => `<span class="chip">${c}</span>`).join("")}</div>` : ""}
+          ${photosFor(s.cats)}</div></div>`).join("")}</div>
+        <p class="src">جداول prep_sessions و prep_attendance و program_days و mentor_bookings و judge_evaluations و certificates، والموقع الرسمي (موعد التسجيل)</p>
+      </section>
+
+      <!-- 5 الإحصائيات -->
+      <section class="sec" id="s-stats">${secHead(5, "الإحصائيات والمؤشرات الرئيسية", "مؤشرات مستخرجة مباشرة من قاعدة بيانات المنصة، مع الفصل بين الحسابات المسجّلة والمشاركين الفعليين، وبين المشاريع المقدّمة والمحكّمة.")}
+        <h3>مؤشرات التسجيل والمشاركة</h3>
+        <div class="kpis">
+          ${kpi(fmt(R.registered_accounts), "حسابًا مسجّلًا بدور مشارك")}
+          ${kpi(fmt(totalPart), "مشاركًا في الفرق المعتمدة")}
+          ${kpi(fmt(R.teams), "فريقًا معتمدًا")}
+          ${kpi((totalPart / Math.max(1, R.teams)).toFixed(1), "متوسط حجم الفريق")}
+          ${kpi(fmt(R.teams_with_submission), "مشروعًا مقدّمًا")}
+          ${kpi(fmt(R.projects_judged), "مشروعًا وصل للتحكيم")}
+          ${kpi(fmt(absent), "فرق تغيّبت عن التحكيم")}
+        </div>
+        <div class="note">لا تتوفر في المنصة أعداد «طلبات التسجيل» و«المقبولين» قبل تكوين الفرق كمرحلة مستقلة؛ لذا يُعرض عدد الحسابات المسجّلة بدور مشارك (${fmt(R.registered_accounts)}) مقابل المشاركين الفعليين في الفرق المعتمدة (${fmt(totalPart)}).</div>
+        <div class="grid3">
+          <div class="card"><h4>المرحلة التعليمية</h4><div class="chart sm"><canvas id="c-cat"></canvas></div></div>
+          <div class="card"><h4>الجنس</h4><div class="chart sm"><canvas id="c-gender"></canvas></div></div>
+          <div class="card"><h4>الفئة العمرية</h4><div class="chart sm"><canvas id="c-age"></canvas></div></div>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <div class="card"><h4>التوزيع الجغرافي (المدن)</h4>${bars(merge(R.cities, normCity), totalPart)}</div>
+          <div class="card"><h4>نوع الجهة التعليمية</h4>${bars(orgT, totalPart)}
+            <h4 style="margin-top:18px">أكثر الجهات التعليمية مشاركة</h4>
+            <div class="tbl-wrap" style="max-height:260px"><table class="t"><thead><tr><th>الجهة</th><th class="num">المشاركون</th></tr></thead><tbody>
+            ${sortEntries(merge(R.orgs, normOrg)).filter(([k]) => k !== "غير محدد").slice(0, 15).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join("")}</tbody></table></div></div>
+        </div>
+        <div class="card" style="margin-top:16px"><h4>أحجام الفرق</h4><div class="chart sm"><canvas id="c-sizes"></canvas></div></div>
+        <div class="note">بيانات الجنس والعمر والمدينة اختيارية في الملف الشخصي؛ لذا تظهر فئة «غير محدد» كما هي دون تقدير.</div>
+
+        <h3>مؤشرات المشاريع</h3>
+        <div class="kpis">
+          ${kpi(fmt(R.teams_with_submission), "مشروعًا مقدّمًا")}
+          ${kpi(fmt(R.prototypes), "بنموذج أولي (بحسب الفريق)")}
+          ${kpi(fmt(R.prototype_links), "بنموذج منشور برابط")}
+          ${kpi(fmt(R.teams_with_deck), "عرضًا تقديميًا مرفوعًا")}
+          ${kpi(fmt(R.projects_judged), "مشروعًا مقيّمًا")}
+          ${kpi(fmt(winners.length), "مشروعًا فائزًا (المراكز المعتمدة)")}
+        </div>
+        <div class="grid2">
+          <div class="card"><h4>نوع المنتج الرقمي</h4><div class="chart"><canvas id="c-ptype"></canvas></div></div>
+          <div class="card"><h4>مستوى الجاهزية</h4><div class="chart"><canvas id="c-ready"></canvas></div></div>
+        </div>
+
+        <h3>مؤشرات البرامج والأنشطة</h3>
+        <div class="kpis">
+          ${kpi(fmt((R.sessions || []).length), "أيام/لقاءات مسجّل حضورها")}
+          ${kpi(fmt(Math.max(0, ...att)), "أعلى حضور في يوم واحد")}
+          ${kpi(fmt(R.mentors), "مرشدًا")}
+          ${kpi(fmt(R.mentor_slots), "موعد إرشاد متاح")}
+          ${kpi(fmt(R.sessions_held), "جلسة إرشاد منعقدة")}
+          ${kpi(fmt(R.mentoring_hours), "ساعة إرشاد")}
+          ${kpi(fmt(R.teams_mentored), "فريقًا استفاد من الإرشاد")}
+          ${kpi(fmt(R.judges), "محكّمًا")}
+        </div>
+        <div class="card"><h4>الحضور حسب اليوم</h4>
+          <table class="t"><thead><tr><th>اللقاء</th><th>التاريخ</th><th class="num">الحضور</th><th class="num">نسبة الحضور من المشاركين</th></tr></thead><tbody>
+          ${(R.sessions || []).map(s => `<tr><td>${esc(s.title)}</td><td>${dAr(s.date)}</td><td class="num">${fmt(s.attended)}</td><td class="num">${pct(s.attended, totalPart)}٪</td></tr>`).join("")}
+          </tbody></table></div>
+
+        <h3>مؤشرات التنظيم والشراكات</h3>
+        <div class="kpis">
+          ${kpi("2", "جهتان (المنظم والشريك)")}
+          ${kpi(fmt(R.organizers), "عضوًا في فريق التنظيم والإدارة على المنصة")}
+          ${kpi(fmt(R.facilitators), "منظّمًا ميدانيًا")}
+          ${kpi(fmt(R.committees), "لجان تحكيم")}
+        </div>
+        <p class="src">جداول user_roles و profiles و teams و team_members و submissions و deliverable_submissions و prep_sessions و mentor_slots و mentor_bookings و judge_assignments</p>
+      </section>
+
+      <!-- 6 المرشد الذكي -->
+      <section class="sec" id="s-ai">${secHead(6, "المرشد الذكي — Smart Mentor", "مساعد ذكي مدمج في منصة الهاكثون، يرافق الفرق على مدار الساعة في تطوير أفكارها ومشاريعها، ويقيّم الأفكار على معايير التحكيم المعتمدة، ويتحقق من النصوص الشرعية من مصادر موثوقة.")}
+        <div class="ai-hero">
+          <div>
+            <h3 style="color:#fff">أ. التعريف والفكرة</h3>
+            <p>طُوّر المرشد الذكي ليسدّ الفجوة بين مواعيد الإرشاد البشري المحدودة وحاجة الفرق المستمرة للتوجيه خلال أيام العمل، خاصة في ساعات الليل. يعرف المرشد مسار الفريق ومشروعه المقدّم ومعايير التحكيم وجدول البرنامج وملفات المصادر المرفوعة، فيجيب في سياق الفريق نفسه لا بإجابات عامة.</p>
+            <p>يعمل بوضعين: <b style="color:var(--gold-l)">المحادثة</b> للأسئلة المفتوحة، و<b style="color:var(--gold-l)">التقييم</b> الذي يقيّم فكرة الفريق على معايير التحكيم السبعة ويقترح تحسينات قبل التحكيم.</p>
+          </div>
+          <div>
+            <h3 style="color:#fff">ب. آلية العمل</h3>
+            <div class="flow">
+              <div>1 · يدخل المشارك من صفحة فريقه ← تبويب «المرشد الذكي»</div>
+              <div>2 · يكتب سؤاله أو يختار سؤالًا مقترحًا أو يطلب تقييم الفكرة</div>
+              <div>3 · تُضاف إلى السؤال بيانات الفريق ومشروعه ومعايير التحكيم من المنصة</div>
+              <div>4 · يتحقق من الأحاديث والنصوص عبر مواقع موثوقة (الدرر السنية، sunnah.com وغيرها)</div>
+              <div>5 · تُعرض الإجابة مباشرة، ويُصنَّف السؤال آليًا لأغراض التحليل والتطوير</div>
+            </div>
+          </div>
+        </div>
+        <div class="grid3" style="margin-top:16px">
+          <div class="card"><h4>التقنية</h4>نماذج Claude من Anthropic: نموذج رئيسي للإجابة والتقييم، ونموذج أخف لتصنيف الأسئلة. يعمل عبر دالة خادم (Supabase Edge Function) ولا يصل المتصفح إلى أي مفتاح.</div>
+          <div class="card"><h4>الصلاحيات والحدود</h4>متاح لأعضاء الفرق المعتمدة فقط، بحدّ يومي ${esc(S.ai_advisor_daily_limit || "—")} سؤالًا لكل فريق، والبحث للتحقق ${S.ai_advisor_web_search === "true" ? "مفعّل" : "غير مفعّل"} ومقصور على مواقع محددة. تديره الإدارة من لوحة التحكم (تشغيل/إيقاف، الحد اليومي، التحليل).</div>
+          <div class="card"><h4>علاقته بالمسارات</h4>يعرف مسار كل فريق ومتطلباته، فيوجّه فرق «رحلة السيرة» نحو التفاعل والقصة والنموذج الأولي، وفرق «البصمة الرقمية» نحو تركيز القيمة وجودة المحتوى القصير.</div>
+        </div>
+
+        <h3>ج. الإحصائيات الفعلية</h3>
+        <div class="kpis">
+          ${kpi(fmt(ai.questions), "سؤالًا", true)}
+          ${kpi(fmt(ai.users), "مستخدمًا", true)}
+          ${kpi(fmt(ai.teams), "فريقًا", true)}
+          ${kpi(fmt(ai.conversations), "محادثة")}
+          ${kpi((ai.questions / Math.max(1, ai.users)).toFixed(1), "متوسط الأسئلة لكل مستخدم")}
+          ${kpi((ai.questions / Math.max(1, (R.ai_days || []).length)).toFixed(0), "متوسط الأسئلة يوميًا")}
+          ${kpi(fmt(ai.evaluations), "تقييمًا للفكرة على المعايير")}
+          ${kpi(pct(ai.teams, R.teams) + "٪", "من الفرق استخدمته")}
+        </div>
+        <div class="grid2">
+          <div class="card"><h4>الاستخدام حسب ساعة اليوم</h4><div class="chart"><canvas id="c-ai-hours"></canvas></div>
+            <p class="src" style="margin-top:6px">ساعات الليل بعد منتصف الليل تُظهر قيمة الإتاحة على مدار الساعة</p></div>
+          <div class="card"><h4>موضوعات الأسئلة (تصنيف آلي)</h4><div class="chart"><canvas id="c-ai-topics"></canvas></div></div>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <div class="card"><h4>الاستخدام حسب اليوم</h4><div class="chart sm"><canvas id="c-ai-days"></canvas></div></div>
+          <div class="card"><h4>نوع الاستخدام</h4><div class="chart sm"><canvas id="c-ai-modes"></canvas></div></div>
+        </div>
+
+        <h3>د. تحليل نوعي للاستخدام</h3>
+        <div class="grid2">
+          <div class="card"><h4>أكثر الأسئلة تكرارًا</h4>
+            <ul class="q-list">${(R.ai_top_questions || []).map(q => `<li>${esc(q.q)}<b><bdi>${q.n}</bdi> مرة</b></li>`).join("") || `<li>${NA}</li>`}</ul>
+            <p class="src">تُعرض الأسئلة المتكررة 3 مرات فأكثر فقط، ولا تتضمن أي بيانات شخصية</p></div>
+          <div class="card"><h4>قراءة في الأنماط</h4>
+            ${aiInsights()}
+          </div>
+        </div>
+
+        <h3>هـ. لقطات المرشد الذكي</h3>
+        ${photosFor(["المرشد الذكي"], true) || `<div class="note">لم تُرفع لقطات من واجهة المرشد الذكي بعد. يمكن إضافتها من قسم «التوثيق المصوّر» تحت تصنيف «المرشد الذكي» فتظهر هنا تلقائيًا.</div>`}
+
+        <h3>و. الأثر والنتائج</h3>
+        <div class="grid2">
+          <div class="card"><h4>أثر مثبت بالبيانات</h4><ul style="margin:0;padding-inline-start:20px">
+            <li>استخدمه ${fmt(ai.teams)} فريقًا (${pct(ai.teams, R.teams)}٪ من الفرق) و${fmt(ai.users)} مشاركًا.</li>
+            <li>${fmt(ai.evaluations)} تقييمًا ذاتيًا للأفكار على معايير التحكيم قبل التحكيم الفعلي.</li>
+            <li>${fmt(sumHours(R.ai_hours, h => h <= 5))} سؤالًا بين منتصف الليل والسادسة صباحًا، وهي ساعات لا يتوفر فيها إرشاد بشري.</li>
+            <li>${fmt(ai.with_sources)} إجابة استندت إلى تحقق مباشر من مصادر حديثية موثوقة.</li></ul></div>
+          <div class="card"><h4>أثر نوعي متوقع (غير مقيس مباشرة)</h4><ul style="margin:0;padding-inline-start:20px">
+            <li>تخفيف الضغط على المرشدين في الأسئلة التنظيمية والمتكررة.</li>
+            <li>رفع جاهزية العروض التقديمية ونماذج العمل قبل التحكيم.</li>
+            <li>تعزيز ثقافة التثبت من النصوص قبل توظيفها في المحتوى.</li></ul>
+            <p class="src">لا يمكن عزو نتائج التحكيم إلى استخدام المرشد مباشرة دون دراسة مقارنة</p></div>
+        </div>
+        <div class="note">سجل المرشد الذكي يبدأ من ${dAr(ai.first)}. جزء من محادثات الساعات الأولى لم يُحفظ في السجل بسبب خلل تقني في الحفظ تم إصلاحه في حينه، فالأرقام أعلاه تمثل الحد الأدنى من الاستخدام الفعلي.</div>
+        <p class="src">جداول ai_advisor_messages و ai_advisor_analysis و ai_advisor_feedback وإعدادات platform_settings</p>
+      </section>
+
+      <!-- 7 الإرشاد والتحكيم -->
+      <section class="sec" id="s-mentor">${secHead(7, "منظومة الإرشاد والتحكيم")}
+        <h3>الإرشاد</h3>
+        <div class="kpis">
+          ${kpi(fmt(R.mentors), "مرشدًا")}
+          ${kpi(fmt(R.sessions_held), "جلسة منعقدة")}
+          ${kpi(fmt(R.mentoring_hours), "ساعة إرشاد")}
+          ${kpi(fmt(R.teams_mentored), "فريقًا مستفيدًا")}
+          ${kpi(R.mentor_rating?.avg ?? "—", "تقييم الفرق للمرشدين", false, "/ 5")}
+          ${kpi(R.mentor_rating?.fit ?? "—", "ملاءمة تخصص المرشد", false, "/ 5")}
+        </div>
+        <div class="grid2">
+          <div class="card"><h4>تخصصات المرشدين</h4>${bars(R.mentor_fields || {})}</div>
+          <div class="card"><h4>طبيعة التوجيه المقدّم</h4>
+            <p style="margin-top:0">جلسات فردية لكل فريق مع مرشد مختص يحجزها الفريق من المنصة، تُعقد حضوريًا خلال يوم الهاكثون، ويؤكد المرشد انعقادها ويسجّل ملاحظاته، ثم يقيّم الفريق الجلسة.</p>
+            <p>وفق استبيان المشاركين: تقييم برنامج الإرشاد <b><bdi>${qAvg(/برنامج الإرشاد/)}</bdi>/10</b>، وفائدة الجلسات للمشروع <b><bdi>${qAvg(/الجلسات الإرشادية/)}</bdi>/10</b>.</p>
+            ${photosFor(["جلسات الإرشاد"])}</div>
+        </div>
+        <h3>التحكيم</h3>
+        <div class="kpis">
+          ${kpi(fmt(R.judges), "محكّمًا")}
+          ${kpi(fmt(R.committees), "لجان")}
+          ${kpi(fmt(R.projects_judged), "مشروعًا محكّمًا")}
+          ${kpi(fmt(R.evaluations), "تقييمًا فرديًا")}
+          ${kpi(fmt(R.approved), "نتيجة معتمدة")}
+        </div>
+        <div class="grid2">
+          <div class="card"><h4>آلية التحكيم</h4>
+            <p style="margin-top:0">وُزّعت المشاريع على ${fmt(R.committees)} لجان حسب المسار، وقيّم كل محكّم في اللجنة جميع مشاريعها <b>تقييمًا فرديًا مستقلًا</b> وفق ترتيب متناوب يبدأ فيه كل محكّم من مشروع مختلف، فلا يجتمع محكّمان عند فريق واحد. خُصصت لكل مشروع نحو 5 دقائق للعرض و5 للأسئلة. النتيجة النهائية متوسط تقييمات المحكّمين الموزون بأوزان المعايير، محوّلة إلى 100، ثم اعتمدتها الإدارة قبل احتساب المراكز.</p>
+            <h4>تخصصات المحكّمين</h4>${bars(R.judge_fields || {})}</div>
+          <div class="card"><h4>معايير التحكيم وأوزانها</h4>
+            <table class="t"><thead><tr><th>المعيار</th><th class="num">الوزن</th><th class="num">متوسط الدرجات (من 5)</th></tr></thead><tbody>
+            ${(R.criteria || []).map(c => `<tr><td><b>${esc(c.name)}</b><div style="font-size:12.5px;color:var(--muted)">${esc(c.desc || "")}</div></td><td class="num">${Math.round(c.weight)}٪</td><td class="num">${c.avg ?? "—"}</td></tr>`).join("")}
+            </tbody></table></div>
+        </div>
+        <div class="grid2" style="margin-top:16px">
+          <div class="card"><h4>توزيع النتائج النهائية (من 100)</h4><div class="chart sm"><canvas id="c-bands"></canvas></div></div>
+          <div class="card"><h4>متوسط كل معيار (من 5)</h4><div class="chart sm"><canvas id="c-crit"></canvas></div></div>
+        </div>
+        ${photosFor(["التحكيم"])}
+        <p class="src">جداول mentor_slots و mentor_bookings و mentor_ratings و judge_assignments و judge_evaluations و scores و judging_criteria و judging_approvals و final_rankings</p>
+      </section>
+
+      <!-- 8 المشاريع -->
+      <section class="sec" id="s-projects">${secHead(8, "التقرير التفصيلي للمشاريع المشاركة", `بطاقة تفصيلية لكل مشروع من المشاريع الـ${fmt(P.length)} مستخرجة من بيانات التسليم في المنصة. اضغط على أي مشروع لعرض تفاصيله الكاملة.`)}
+        <div class="filters">
+          <input id="f-q" placeholder="ابحث باسم المشروع أو الفريق أو الرقم أو العضو…" oninput="drawProjects()">
+          <select id="f-track" onchange="drawProjects()"><option value="">كل المسارات</option>${tracks.map(t => `<option>${esc(t.name)}</option>`).join("")}</select>
+          <select id="f-type" onchange="drawProjects()"><option value="">كل أنواع المنتج</option>${Object.keys(ptypes).map(t => `<option>${esc(t)}</option>`).join("")}</select>
+          <select id="f-ready" onchange="drawProjects()"><option value="">كل مستويات الجاهزية</option>${Object.keys(ready).map(t => `<option>${esc(t)}</option>`).join("")}</select>
+          <select id="f-res" onchange="drawProjects()"><option value="">كل النتائج</option><option value="win">الفائزون</option><option value="90">90 فأكثر</option><option value="80">80 – 89</option><option value="lt80">أقل من 80</option><option value="abs">لم يحضر التحكيم</option></select>
+          <select id="f-sort" onchange="drawProjects()"><option value="code">ترتيب: رقم المشروع</option><option value="score">ترتيب: النتيجة</option><option value="title">ترتيب: الاسم</option></select>
+        </div>
+        <div id="p-count" class="src" style="margin:0 0 10px"></div>
+        <div class="pgrid" id="pgrid"></div>
+        <div class="print-projects" id="print-projects"></div>
+        <p class="src">جداول submissions (آخر نسخة لكل فريق) و teams و team_members و deliverable_submissions وملفات project-files، والنتائج من final_rankings المعتمدة فقط</p>
+      </section>
+
+      <!-- 9 الفائزون -->
+      <section class="sec" id="s-winners">${secHead(9, "المشاريع الفائزة والمتميزة", "المراكز الخمسة الأولى في كل مسار، من النتائج المعتمدة فقط.")}
+        ${winners.length ? `<div class="winners">${tracks.map(t => {
+          const w = winners.filter(p => p.track === t.name).sort((a, b) => a.rank - b.rank);
+          return `<div class="wtrack"><h4>${esc(t.name)}</h4>${w.map(p => `<div class="wrow r${p.rank}" onclick="openP('${p.id}')">
+            <div class="m"><bdi>${p.rank}</bdi></div>
+            <div class="x"><b>${esc(p.title)}</b><span>${PLACE[p.rank]} · فريق ${esc(p.team)} · ${esc(p.code)}</span></div>
+            <div class="s"><bdi>${p.score}</bdi></div></div>`).join("") || `<div style="color:#C9D1D9">لا توجد نتائج معتمدة بعد</div>`}</div>`; }).join("")}</div>
+          <div class="grid2" style="margin-top:16px">${winners.filter(p => p.rank === 1).map(p => `<div class="card"><span class="tag win">المركز الأول · ${esc(p.track)}</span>
+            <h4 style="margin:10px 0 6px;font-size:19px">${esc(p.title)}</h4><p style="margin:0;color:var(--ink)">${esc((p.desc || "").slice(0, 420))}${(p.desc || "").length > 420 ? "…" : ""}</p>
+            <div style="margin-top:10px">${strengths(p)}</div></div>`).join("")}</div>
+          <div class="note">${S.rankings_published === "true" ? "أُعلنت النتائج رسميًا عبر المنصة." : "النتائج معتمدة من لجنة التحكيم في المنصة."} قيمة الجوائز الممنوحة غير موثّقة في بيانات المنصة.</div>`
+          : `<div class="note">لا توجد نتائج معتمدة بعد. يظهر هذا القسم تلقائيًا بعد اعتماد النتائج.</div>`}
+        ${photosFor(["التكريم","الحفل الختامي"])}
+        <p class="src">final_rankings (approval_status = approved)</p>
+      </section>
+
+      <!-- 10 الشركاء -->
+      <section class="sec" id="s-partners">${secHead(10, "الشركاء والجهات المساهمة", "الجهات الموثّق مشاركتها في تنظيم الهاكثون فقط.")}
+        <div class="grid2">
+          <div class="card" style="display:flex;gap:18px;align-items:center"><img src="qassim-logo.png" alt="" style="height:60px">
+            <div><h4 style="margin:0">جامعة القصيم</h4><div style="color:var(--ink);font-size:14px">الجهة المنظمة — عبر مركز الابتكار والملكية الفكرية: التخطيط والتنفيذ، واستقطاب المرشدين والمحكّمين، والمنصة الرقمية، والإشراف على التحكيم.</div></div></div>
+          <div class="card" style="display:flex;gap:18px;align-items:center"><img src="brand/chair-dark.png" alt="" style="height:60px">
+            <div><h4 style="margin:0">${esc(CHAIR)}</h4><div style="color:var(--ink);font-size:14px">شريك الهاكثون — الإطار المعرفي في خدمة السيرة النبوية، والشراكة في إصدار الشهادات.</div></div></div>
+        </div>
+        <div class="note">تتضمن صفحة الهاكثون الرسمية شعارًا ثالثًا دون نص يوضح دوره؛ لذا لم يُدرج هنا. تُضاف أي جهة داعمة أخرى عند توثيق مشاركتها.</div>
+      </section>
+
+      <!-- 11 المعرض -->
+      <section class="sec" id="s-gallery">${secHead(11, "التغطية الإعلامية والتوثيق المصوّر", "صور فعلية من الهاكثون مصنّفة حسب المراحل. تُعرض الصور المرفوعة في المنصة فقط.")}
+        <div class="uploader no-print">
+          <b>إضافة صور:</b>
+          <select id="g-cat">${GAL_CATS.map(c => `<option>${c}</option>`).join("")}</select>
+          <input type="text" id="g-cap" placeholder="وصف مختصر للصورة (اختياري)" style="flex:1;min-width:180px">
+          <input type="date" id="g-date" value="2026-12-05">
+          <label class="btn gold" style="cursor:pointer">اختيار الصور<input type="file" accept="image/*" multiple style="display:none" onchange="uploadGal(event)"></label>
+          <span id="g-msg" class="src" style="margin:0"></span>
+        </div>
+        <div class="gal-tabs" id="gal-tabs"></div>
+        <div class="gallery" id="gallery"></div>
+      </section>
+
+      <!-- 12 الأثر -->
+      <section class="sec" id="s-impact">${secHead(12, "النتائج والأثر", "قراءة للأثر على عدة مستويات، مع ربط كل مستوى بالأدلة المتاحة، والتمييز بين المقيس والمتوقع.")}
+        <div class="grid3">${impact().map(x => `<div class="card"><h4>${x.t}</h4><p style="margin:0 0 10px;color:var(--ink);font-size:14px">${x.d}</p>
+          <div style="font-size:13px"><b style="color:var(--gold-d)">الأدلة:</b> ${x.e}</div></div>`).join("")}</div>
+        <h3>رضا المشاركين</h3>
+        <div class="card"><div class="chart lg"><canvas id="c-survey"></canvas></div>
+          <p class="src">استبيان التقييم — ${fmt(R.survey?.responses)} استجابة، والسؤال عن المشاركة الأولى: ${Object.entries((R.survey?.questions || []).find(q => q.type === "choice")?.dist || {}).map(([k, n]) => `${esc(k)} ${n}`).join(" · ")}</p></div>
+      </section>
+
+      <!-- 13 التوصيات -->
+      <section class="sec" id="s-reco">${secHead(13, "التوصيات والفرص المستقبلية", "توصيات مقترحة مستندة إلى البيانات أعلاه، ولا تمثل قرارات معتمدة ما لم يُذكر ذلك.")}
+        <table class="t"><thead><tr><th style="width:34%">التوصية</th><th>المستند من البيانات</th><th style="width:14%">الحالة</th></tr></thead><tbody>
+        ${recos().map(r => `<tr><td><b>${r.t}</b></td><td>${r.e}</td><td><span class="tag">مقترحة</span></td></tr>`).join("")}
+        </tbody></table>
+      </section>
+
+      <!-- 14 الخاتمة -->
+      <section class="sec" id="s-end">${secHead(14, "الخاتمة")}
+        <p class="lead">جسّد هاكثون السيرة النبوية نموذجًا عمليًا لتوظيف الابتكار والتقنية في خدمة السيرة النبوية؛ إذ اجتمع ${fmt(totalPart)} طالبًا وطالبة في ${fmt(R.teams)} فريقًا، وقدّموا ${fmt(R.teams_with_submission)} مشروعًا رقميًا يحمل قيم السيرة إلى جمهور اليوم بلغته وأدواته.</p>
+        <p class="lead">وتتقدّم اللجنة المنظمة بالشكر إلى ${esc(CHAIR)} على شراكته، وإلى جامعة القصيم وقيادتها على دعمها، وإلى المرشدين والمحكّمين على خبراتهم ووقتهم، وإلى الفرق المشاركة على إبداعها، وإلى فرق التنظيم على جهودها؛ مؤكدةً أهمية مواصلة الاستثمار في الابتكار لخدمة السيرة النبوية، وتحويل المشاريع الواعدة إلى منتجات تصل إلى المستفيدين.</p>
+        <div style="text-align:center;margin-top:24px"><img src="brand/wm-dark.png" alt="" style="height:70px"></div>
+      </section>
+
+      <!-- 15 المصادر -->
+      <section class="sec" id="s-sources">${secHead(15, "مصادر البيانات ومنهجية الاحتساب")}
+        <table class="t"><thead><tr><th>المؤشر</th><th>المصدر وطريقة الاحتساب</th></tr></thead><tbody>
+          <tr><td>الحسابات المسجّلة</td><td>user_roles بدور «مشارك»</td></tr>
+          <tr><td>المشاركون الفعليون</td><td>أعضاء الفرق بحالة «معتمد» دون تكرار، باستبعاد الحساب التجريبي</td></tr>
+          <tr><td>المشاريع المقدّمة</td><td>آخر نسخة تسليم لكل فريق في submissions</td></tr>
+          <tr><td>المشاريع المحكّمة</td><td>الفرق التي لها تقييم مُرسل واحد على الأقل في judge_evaluations</td></tr>
+          <tr><td>النتيجة النهائية</td><td>final_rankings: متوسط موزون لدرجات المحكّمين × 20، للمعتمد فقط</td></tr>
+          <tr><td>الإرشاد</td><td>mentor_bookings المؤكد انعقادها (held_at) ومدة المواعيد من mentor_slots</td></tr>
+          <tr><td>المرشد الذكي</td><td>ai_advisor_messages (أسئلة المستخدمين) و ai_advisor_analysis (التصنيف الآلي)</td></tr>
+          <tr><td>الرضا</td><td>survey_responses لاستبيان التقييم</td></tr>
+          <tr><td>نوع المنتج والجاهزية</td><td>حقول التسليم digital_format و project_type و has_prototype و prototype_link، مصنّفة بقواعد ثابتة</td></tr>
+        </tbody></table>
+        <div class="note">الأرقام في هذا التقرير حيّة؛ تُحسب لحظة فتح الصفحة من قاعدة البيانات. آخر تحديث: ${dAr(genAt)} ${tAr(genAt)}.</div>
+      </section>
+      <footer class="end">التقرير الختامي لهاكثون السيرة النبوية · جامعة القصيم · ${esc(CHAIR)}</footer>
+    </main>
+  </div>`;
+
+  drawCharts({ cat, ptypes, ready });
+  drawProjects();
+  drawGallery("");
+  drawPrintProjects();
+  spy();
+}
+
+/* ---------- مكوّنات مساعدة ---------- */
+function qAvg(re){ return (R.survey?.questions || []).find(q => re.test(q.label))?.avg ?? "—"; }
+function sumHours(list, f){ return (list || []).filter(x => f(x.h)).reduce((a, x) => a + x.n, 0); }
+function journey(){
+  const s = R.sessions || [];
+  const d = R.program_days || [];
+  const ment = d.find(x => x.phase === "mentorship"), jd = d.find(x => x.phase === "judging");
+  const certs = R.certificates || {};
+  return [
+    { d: "قبل 21 نوفمبر 2026م", t: "الإعلان والتعريف واستقبال التسجيل", cats: ["الإعلان والتعريف"],
+      b: "أُعلن الهاكثون عبر الموقع الرسمي لجامعة القصيم، واستقبلت المنصة تسجيل الطلاب والطالبات وتكوين الفرق حتى آخر موعد للتسجيل في 21 نوفمبر 2026م.",
+      chips: [`<b>${fmt(R.registered_accounts)}</b> حسابًا مسجّلًا`, `<b>${fmt(R.teams)}</b> فريقًا معتمدًا`] },
+    { d: "قبل الهاكثون", t: "مراجعة الفرق وتأهيلها", cats: [],
+      b: "رُوجعت الفرق واعتُمدت، وأُسندت لكل فريق رقم موحّد ومسار، وفُعّلت حسابات المشاركين على المنصة.",
+      chips: [`<b>${fmt(R.participants)}</b> مشاركًا في الفرق المعتمدة`, `متوسط <b>${(R.participants / Math.max(1, R.teams)).toFixed(1)}</b> عضو لكل فريق`] },
+    { d: s[0] ? dAr(s[0].date) : "3 ديسمبر 2026م", t: "اللقاء الافتتاحي والتدريب", cats: ["الافتتاح","ورش التدريب"],
+      b: "لقاء افتتاحي تعريفي بالهاكثون ومساراته ومتطلباته ومعايير التحكيم، مع محتوى تدريبي للفرق.",
+      chips: s[0] ? [`حضور <b>${fmt(s[0].attended)}</b> مشاركًا (${pct(s[0].attended, R.participants)}٪)`] : [] },
+    { d: s[1] ? dAr(s[1].date) : "4 ديسمبر 2026م", t: "يوم العمل على المشاريع والنماذج الأولية", cats: ["استقبال المشاركين","عمل الفرق وتطوير المشاريع"],
+      b: "عمل الفرق على أفكارها ونماذجها الأولية حضوريًا، وتسليم بيانات المشاريع والنماذج والعروض التقديمية عبر المنصة.",
+      chips: (s[1] ? [`حضور <b>${fmt(s[1].attended)}</b> مشاركًا (${pct(s[1].attended, R.participants)}٪)`] : []).concat([`<b>${fmt(R.teams_with_submission)}</b> مشروعًا`, `<b>${fmt(R.prototypes)}</b> بنموذج أولي`, `<b>${fmt(R.teams_with_deck)}</b> عرضًا تقديميًا`]) },
+    { d: ment ? `${dAr(ment.starts)} · ${tAr(ment.starts)} – ${tAr(ment.ends)}` : "—", t: "الإرشاد والتوجيه", cats: ["جلسات الإرشاد","المرشد الذكي"],
+      b: "جلسات إرشاد فردية يحجزها كل فريق من المنصة مع مرشد بالتخصص الذي يحتاجه، بالتوازي مع المرشد الذكي المتاح على مدار الساعة.",
+      chips: [`<b>${fmt(R.sessions_held)}</b> جلسة`, `<b>${fmt(R.mentoring_hours)}</b> ساعة`, `<b>${fmt(R.teams_mentored)}</b> فريقًا`, `<b>${fmt(R.ai?.questions)}</b> سؤالًا للمرشد الذكي`] },
+    { d: jd ? `${dAr(jd.starts)} · ${tAr(jd.starts)} – ${tAr(jd.ends)}` : "—", t: "التحكيم النهائي", cats: ["التحكيم"],
+      b: `تحكيم فردي متناوب في ${fmt(R.committees)} لجان، يقيّم فيه كل محكّم مشاريع لجنته مستقلًا عن زملائه، ثم اعتماد النتائج.`,
+      chips: (s[2] ? [`حضور اليوم الختامي <b>${fmt(s[2].attended)}</b> مشاركًا`] : []).concat([`<b>${fmt(R.projects_judged)}</b> مشروعًا`, `<b>${fmt(R.evaluations)}</b> تقييمًا`, `<b>${fmt(R.judges)}</b> محكّمًا`, `<b>${fmt(R.approved)}</b> نتيجة معتمدة`]) },
+    { d: "5 ديسمبر 2026م — مساءً", t: "الحفل الختامي وإعلان النتائج والتكريم", cats: ["الحفل الختامي","التكريم","صور جماعية"],
+      b: "إعلان المراكز الخمسة الأولى في كل مسار وتكريم الفائزين، وفتح استبيان التقييم وإصدار الشهادات الموثّقة برمز تحقق.",
+      chips: Object.entries(certs).map(([k, n]) => `<b>${fmt(n)}</b> ${esc(k)}`).concat([`<b>${fmt(R.survey?.responses)}</b> استجابة للاستبيان`]) }
+  ];
+}
+function aiInsights(){
+  const t = R.ai_topics || [], tot = t.reduce((a, x) => a + x.n, 0);
+  const top3 = t.slice(0, 3).map(x => `«${esc(x.k)}» (${pct(x.n, tot)}٪)`).join("، ");
+  const night = sumHours(R.ai_hours, h => h <= 5), eve = sumHours(R.ai_hours, h => h >= 18);
+  const ai = R.ai || {};
+  return `<ul style="margin:0;padding-inline-start:20px">
+    <li>تركّزت الأسئلة على ${top3}؛ أي على الاستعداد للتحكيم وبناء المشروع، أكثر من الأسئلة التقنية.</li>
+    <li>${pct(ai.evaluations, ai.questions)}٪ من الاستخدام كان «تقييمًا للفكرة على معايير التحكيم»، ما يعكس حرص الفرق على قياس جاهزيتها ذاتيًا.</li>
+    <li>${pct(eve, ai.questions)}٪ من الأسئلة بعد السادسة مساءً، و${pct(night, ai.questions)}٪ بعد منتصف الليل؛ أي في الأوقات التي تقل فيها الموارد البشرية.</li>
+    <li>استُخدم في المسارين: ${(R.ai_tracks || []).map(x => `${esc(x.k)} ${pct(x.n, ai.questions)}٪`).join("، ")}.</li>
+  </ul>`;
+}
+function impact(){
+  const ai = R.ai || {};
+  return [
+    { t: "الأثر المعرفي", d: "تعزيز المعرفة بالسيرة النبوية وقيمها عبر بحث الفرق في محطات السيرة ومصادرها وتحويلها إلى محتوى.", e: `${fmt(countField("content_sources"))} مشروعًا وثّق مصادره من كتب السيرة والحديث، و${fmt(countField("prophetic_value"))} حدّد قيمة نبوية مستهدفة` },
+    { t: "الأثر التقني", d: "تطوير حلول رقمية متنوعة: منصات وتطبيقات وألعاب ومحتوى تفاعلي.", e: `${fmt(R.teams_with_submission)} مشروعًا رقميًا، ${fmt(R.prototype_links)} منها بنموذج منشور قابل للتجربة` },
+    { t: "الأثر التعليمي", d: "تنمية مهارات العمل الجماعي والعرض والتفكير التصميمي ونمذجة الأعمال.", e: `${fmt(R.participants)} مشاركًا في ${fmt(R.teams)} فريقًا، و${fmt(R.sessions_held)} جلسة إرشاد، ورضا عن ورش العمل ${qAvg(/ورش العمل/)}/10` },
+    { t: "الأثر الابتكاري", d: "تحويل الأفكار إلى نماذج أولية خلال أيام الهاكثون.", e: `${fmt(R.prototypes)} مشروعًا بنموذج أولي، و${fmt(bandsAtLeast(80))} مشروعًا حصل على 80 فأكثر من 100` },
+    { t: "الأثر المجتمعي", d: "محتوى وتجارب رقمية تستهدف شرائح متنوعة من المجتمع للتعريف بالسيرة.", e: `الفئات المستهدفة المعلنة تشمل المجتمع والطلاب والأطفال وذوي الإعاقة (من حقل الفئة المستهدفة في ${fmt(countField("target_audience"))} مشروعًا)` },
+    { t: "الأثر المؤسسي", d: "تعزيز دور الجامعة والكرسي في ربط المعرفة الشرعية بالابتكار والتقنية.", e: `شراكة موثّقة، و${fmt(R.judges + R.mentors)} خبيرًا من مرشدين ومحكّمين، و${fmt(sum(R.certificates))} شهادة موثّقة` }
+  ];
+}
+function countField(k){ return (R.projects || []).filter(p => String(p.fields?.[k] || "").trim().length > 2).length; }
+function bandsAtLeast(n){ const b = R.score_bands || {}; return n <= 80 ? (b["80–89"] || 0) + (b["90–100"] || 0) : (b["90–100"] || 0); }
+function recos(){
+  const qs = (R.survey?.questions || []).filter(q => q.type === "nps").sort((a, b) => a.avg - b.avg);
+  const low = qs.slice(0, 2).map(q => `«${esc(q.label)}» ${q.avg}/10`).join(" و");
+  const noFmt = (R.projects || []).filter(p => productType(p.fields) === "غير محدد").length;
+  const ai = R.ai || {};
+  return [
+    { t: "برنامج احتضان للمشاريع الأعلى تقييمًا وتحويلها إلى منتجات", e: `${fmt(bandsAtLeast(90))} مشروعًا تجاوز 90 من 100، و${fmt(R.prototype_links)} بنموذج منشور قابل للتطوير` },
+    { t: "متابعة الفرق بعد الهاكثون ودعم استمراريتها", e: `${fmt(R.teams)} فريقًا لديها مشاريع موثّقة على المنصة يمكن البناء عليها` },
+    { t: "تعزيز التفاعل مع المحكّمين وجودة التغذية الراجعة", e: `أدنى بنود الرضا: ${low}` },
+    { t: "تطوير المرشد الذكي وتوسيع قدراته", e: `${fmt(ai.questions)} سؤالًا و${pct(ai.evaluations, ai.questions)}٪ منها تقييم للفكرة؛ مقترح: رفع ملفات المشاريع إليه، وتحسين حفظ السجل، وإتاحته قبل الهاكثون` },
+    { t: "إلزام حقل «نوع المنتج» في نموذج المشروع", e: `${fmt(noFmt)} مشروعًا بلا نوع منتج واضح، ما يحدّ من دقة التصنيف` },
+    { t: "تأكيد الحضور قبل التحكيم بمدة كافية", e: `${fmt(R.absent)} فرق غابت عن التحكيم النهائي` },
+    { t: "شراكات مع جهات متخصصة في السيرة والتقنية والمحتوى", e: `تنوّع المخرجات بين ${Object.keys(countTypes()).filter(k => k !== "غير محدد").join(" و")}` },
+    { t: "توظيف المشاريع المتميزة في المبادرات التعليمية والتوعوية", e: `${fmt(countField("target_audience"))} مشروعًا حدّد فئته المستهدفة، منها مشاريع للطلاب والأطفال` }
+  ];
+}
+function countTypes(){ const o = {}; (R.projects || []).forEach(p => { const t = productType(p.fields); o[t] = (o[t] || 0) + 1; }); return o; }
+function strengths(p){
+  if(!p.criteria || !R.criteria) return "";
+  const c = R.criteria.map(c => ({ n: c.name, v: p.criteria[c.id] })).filter(x => x.v != null).sort((a, b) => b.v - a.v);
+  if(!c.length) return "";
+  const hi = c.slice(0, 2), lo = c[c.length - 1];
+  return `<div style="font-size:13.5px"><b style="color:var(--green)">نقاط القوة:</b> ${hi.map(x => `${esc(x.n.split("(")[0].trim())} (${x.v}/5)`).join("، ")}<br>
+    <b style="color:var(--rust)">فرصة التطوير:</b> ${esc(lo.n.split("(")[0].trim())} (${lo.v}/5)</div>`;
+}
+
+/* ---------- الصور ---------- */
+function galUrl(g){ return STORE + "report-images/" + g.path; }
+function photosFor(cats, big){
+  const g = GAL.filter(x => (cats || []).includes(x.cat));
+  if(!g.length) return "";
+  return `<div class="tl-photos">${g.slice(0, big ? 12 : 6).map(x => `<img src="${galUrl(x)}" alt="${esc(x.caption || x.cat)}" onclick="lbOpenGal('${esc(x.path)}')" style="${big ? "height:160px" : ""}">`).join("")}</div>`;
+}
+function drawGallery(cat){
+  const cats = [...new Set(GAL.map(x => x.cat))];
+  document.getElementById("gal-tabs").innerHTML = GAL.length ? [`<button class="${!cat ? "on" : ""}" onclick="drawGallery('')">الكل (${GAL.length})</button>`]
+    .concat(GAL_CATS.filter(c => cats.includes(c)).map(c => `<button class="${cat === c ? "on" : ""}" onclick="drawGallery('${c}')">${c} (${GAL.filter(x => x.cat === c).length})</button>`)).join("") : "";
+  const list = GAL.filter(x => !cat || x.cat === cat);
+  document.getElementById("gallery").innerHTML = list.length ? list.map(x => `<figure onclick="lbOpenGal('${esc(x.path)}')">
+      <img src="${galUrl(x)}" alt="${esc(x.caption || "")}" loading="lazy">
+      <figcaption>${esc(x.caption || x.cat)}${x.date ? ` · ${dAr(x.date)}` : ""}</figcaption>
+      <button class="del no-print" onclick="event.stopPropagation();delGal('${esc(x.path)}')">حذف</button></figure>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">لا توجد صور مرفوعة بعد. استخدم «إضافة صور» أعلاه لرفع صور الفعالية مصنّفة حسب المرحلة.</div>`;
+}
+async function saveGal(){
+  const { error } = await sb.from("platform_settings").upsert({ key: "report_gallery", value: JSON.stringify(GAL) }, { onConflict: "key" });
+  if(error) throw error;
+}
+async function uploadGal(e){
+  const files = [...e.target.files]; if(!files.length) return;
+  const cat = document.getElementById("g-cat").value, cap = document.getElementById("g-cap").value.trim(), date = document.getElementById("g-date").value;
+  const msg = document.getElementById("g-msg"); let ok = 0;
+  for(const f of files){
+    msg.textContent = `جارٍ رفع ${ok + 1} من ${files.length}…`;
+    const ext = (f.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `final/${GAL_CATS.indexOf(cat)}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error } = await sb.storage.from("report-images").upload(path, f, { contentType: f.type });
+    if(error){ msg.textContent = "خطأ: " + error.message; continue; }
+    GAL.push({ path, cat, caption: cap, date }); ok++;
+  }
+  try{ await saveGal(); msg.textContent = `تمت إضافة ${ok} صورة`; }catch(err){ msg.textContent = "خطأ في الحفظ: " + err.message; }
+  e.target.value = ""; render(); location.hash = "#s-gallery";
+}
+async function delGal(path){
+  if(!confirm("حذف هذه الصورة من التقرير؟")) return;
+  await sb.storage.from("report-images").remove([path]);
+  GAL = GAL.filter(x => x.path !== path);
+  try{ await saveGal(); }catch(err){ alert(err.message); }
+  render(); location.hash = "#s-gallery";
+}
+let LB = [], LBi = 0;
+function lbOpenGal(path){ LB = GAL.map(x => ({ src: galUrl(x), cap: `${x.cat}${x.caption ? " — " + x.caption : ""}` })); LBi = Math.max(0, GAL.findIndex(x => x.path === path)); lbShow(); }
+function lbOpenList(list, i){ LB = list; LBi = i; lbShow(); }
+function lbShow(){ const x = LB[LBi]; if(!x) return; document.getElementById("lb-img").src = x.src; document.getElementById("lb-cap").textContent = x.cap || ""; document.getElementById("lb").classList.add("on"); }
+function lbGo(d){ LBi = (LBi + d + LB.length) % LB.length; lbShow(); }
+function lbClose(){ document.getElementById("lb").classList.remove("on"); }
+document.addEventListener("keydown", e => { if(!document.getElementById("lb").classList.contains("on")) { if(e.key === "Escape") closeP(); return; }
+  if(e.key === "Escape") lbClose(); if(e.key === "ArrowLeft") lbGo(1); if(e.key === "ArrowRight") lbGo(-1); });
+
+/* ---------- المشاريع ---------- */
+function pImgs(p){ return (IMGS[p.id] || []).map(n => STORE + "project-files/" + n); }
+function drawProjects(){
+  const q = (document.getElementById("f-q").value || "").trim().toLowerCase();
+  const tr = document.getElementById("f-track").value, ty = document.getElementById("f-type").value,
+        rd = document.getElementById("f-ready").value, rs = document.getElementById("f-res").value, so = document.getElementById("f-sort").value;
+  let list = (window._P || []).filter(p => {
+    if(tr && p.track !== tr) return false;
+    if(ty && productType(p.fields) !== ty) return false;
+    if(rd && readiness(p.fields) !== rd) return false;
+    if(rs === "win" && !(p.approved && p.rank && p.rank <= 5)) return false;
+    if(rs === "90" && !(p.score >= 90)) return false;
+    if(rs === "80" && !(p.score >= 80 && p.score < 90)) return false;
+    if(rs === "lt80" && !(p.score != null && p.score < 80)) return false;
+    if(rs === "abs" && !p.absent) return false;
+    if(q){ const hay = [p.title, p.team, p.code, p.desc, ...(p.members || [])].join(" ").toLowerCase(); if(!hay.includes(q)) return false; }
+    return true;
+  });
+  if(so === "score") list.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  else if(so === "title") list.sort((a, b) => String(a.title).localeCompare(String(b.title), "ar"));
+  document.getElementById("p-count").textContent = `يُعرض ${list.length} من ${(window._P || []).length} مشروعًا`;
+  document.getElementById("pgrid").innerHTML = list.length ? list.map(p => {
+    const img = pImgs(p)[0];
+    return `<div class="pcard" onclick="openP('${p.id}')">
+      <div class="img">${img ? `<img src="${img}" alt="" loading="lazy">` : ""}<span class="code"><bdi>${esc(p.code)}</bdi></span></div>
+      <div class="body"><h5>${esc(p.title)}</h5><p>${esc(p.desc || "لا يوجد وصف")}</p>
+      <div class="tags"><span class="tag">${esc(p.track)}</span><span class="tag">${esc(productType(p.fields))}</span>
+        ${p.approved && p.rank <= 5 ? `<span class="tag win">${PLACE[p.rank]}</span>` : ""}
+        ${p.score != null ? `<span class="tag ok"><bdi>${p.score}</bdi> / 100</span>` : ""}
+        ${p.absent ? `<span class="tag abs">لم يحضر التحكيم</span>` : ""}</div></div></div>`; }).join("")
+    : `<div class="empty" style="grid-column:1/-1">لا توجد مشاريع مطابقة</div>`;
+}
+function linkOrText(v){
+  const s = String(v || "").trim();
+  if(/^https?:\/\//i.test(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s.length > 70 ? s.slice(0, 70) + "…" : s)}</a>`;
+  return val(s);
+}
+function openP(id){
+  const p = (window._P || []).find(x => x.id === id); if(!p) return;
+  const f = p.fields || {}, imgs = pImgs(p);
+  const F = (l, v, full) => `<div class="pd-f ${full ? "full" : ""}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
+  const crit = p.criteria && R.criteria ? `<table class="t"><thead><tr><th>المعيار</th><th class="num">الوزن</th><th class="num">متوسط المحكّمين (من 5)</th></tr></thead><tbody>
+    ${R.criteria.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${Math.round(c.weight)}٪</td><td class="num">${p.criteria[c.id] ?? "—"}</td></tr>`).join("")}</tbody></table>` : "";
+  window._lbP = imgs.map((s, i) => ({ src: s, cap: `${p.title} — صورة ${i + 1}` }));
+  document.getElementById("pbox").innerHTML = `
+    <div class="pd-head"><span class="chip" style="background:rgba(255,255,255,.12);color:#fff"><bdi>${esc(p.code)}</bdi> · ${esc(p.track)}</span>
+      <h3>${esc(p.title)}</h3><div style="color:#D5DCE3">فريق ${esc(p.team)}</div>
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+        ${p.approved && p.rank <= 5 ? `<span class="tag win">${PLACE[p.rank]}</span>` : ""}
+        ${p.score != null ? `<span class="tag" style="background:var(--gold-l);color:var(--navy);font-weight:600">النتيجة <bdi>${p.score}</bdi> / 100</span>` : ""}
+        ${p.absent ? `<span class="tag abs">لم يحضر التحكيم</span>` : ""}
+        <span class="tag">${esc(productType(f))}</span><span class="tag">${esc(readiness(f))}</span></div></div>
+    <div class="pd-body">
+      ${imgs.length ? `<div class="pd-imgs">${imgs.map((s, i) => `<img src="${s}" alt="" onclick="lbOpenList(window._lbP, ${i})">`).join("")}</div>` : ""}
+      <div class="pd-grid">
+        ${F("الرقم الموحّد", `<bdi>${esc(p.code)}</bdi>`)}
+        ${F("المسار", esc(p.track))}
+        ${F("أعضاء الفريق", (p.members || []).length ? esc(p.members.join("، ")) : NA, true)}
+        ${F("الجهة التعليمية", (p.orgs || []).length ? esc([...new Set(p.orgs.map(normOrg))].join("، ")) : NA, true)}
+        ${F("وصف المشروع (المشكلة والفكرة والحل)", val(p.desc), true)}
+        ${F("المحطة أو الجانب من السيرة النبوية", val(f.seerah_focus))}
+        ${F("القيمة النبوية المستهدفة", val(f.prophetic_value))}
+        ${F("الفئة المستفيدة", val(f.target_audience))}
+        ${F("طبيعة المنتج الرقمي", val(f.digital_format || f.project_type))}
+        ${F("التقنيات والأدوات المستخدمة", val(f.tools), true)}
+        ${F("المصادر المعتمدة في المحتوى", val(f.content_sources), true)}
+        ${F("الأثر التربوي أو المعرفي المتوقع", val(f.expected_impact), true)}
+        ${F("رابط النموذج الأولي", linkOrText(f.prototype_link))}
+        ${F("الملفات", [p.file ? `<a href="${esc(p.file)}" target="_blank" rel="noopener">ملف المشروع</a>` : "", p.deck ? `<a href="${esc(p.deck)}" target="_blank" rel="noopener">العرض التقديمي</a>` : ""].filter(Boolean).join(" · ") || NA)}
+        ${F("مراحل التطوير على المنصة", `تسليم بيانات المشروع${p.deck ? " ← رفع العرض التقديمي" : ""}${p.mentoring ? ` ← ${p.mentoring} جلسة إرشاد` : ""}${p.ai_questions ? ` ← ${p.ai_questions} سؤالًا للمرشد الذكي` : ""}${p.judges ? ` ← تقييم ${p.judges} محكّمين` : ""}`, true)}
+        ${F("نتائج التحكيم", p.score != null ? `${p.score} من 100${p.rank ? ` · الترتيب في المسار: ${p.rank}` : ""}` : (p.absent ? "لم يحضر الفريق التحكيم" : "غير معتمدة بعد"), true)}
+      </div>
+      ${crit ? `<h3>التقييم حسب المعايير</h3>${crit}<div style="margin-top:10px">${strengths(p)}</div>` : ""}
+      <p class="src">نقاط القوة وفرص التطوير مستخلصة من أعلى وأدنى متوسطات المعايير لدى المحكّمين</p>
+    </div>`;
+  document.getElementById("pmodal").classList.add("on");
+}
+function closeP(){ document.getElementById("pmodal").classList.remove("on"); }
+function drawPrintProjects(){
+  document.getElementById("print-projects").innerHTML = (window._P || []).map(p => `<div class="pp"><b>${esc(p.code)} · ${esc(p.title)}</b> — فريق ${esc(p.team)} · ${esc(p.track)} · ${esc(productType(p.fields))}${p.score != null ? ` · ${p.score}/100` : ""}${p.absent ? " · لم يحضر التحكيم" : ""}
+    <div>${esc((p.desc || "").slice(0, 300))}${(p.desc || "").length > 300 ? "…" : ""}</div>
+    ${p.fields?.prophetic_value ? `<div><b style="font-size:11.5px">القيمة النبوية:</b> ${esc(String(p.fields.prophetic_value).slice(0, 200))}</div>` : ""}</div>`).join("");
+}
+
+/* ---------- الرسوم ---------- */
+Chart.defaults.font.family = "'IBM Plex Sans Arabic', Tahoma, sans-serif";
+Chart.defaults.color = "#4A5563";
+function ch(id, cfg){ const el = document.getElementById(id); if(!el) return; charts.push(new Chart(el, cfg)); }
+const donut = (labels, data, colors) => ({ type: "doughnut", data: { labels, datasets: [{ data, backgroundColor: colors || PAL, borderWidth: 2, borderColor: "#fff" }] },
+  options: { maintainAspectRatio: false, cutout: "58%", plugins: { legend: { position: "bottom", rtl: true, labels: { boxWidth: 12, font: { size: 12 } } } } } });
+const barH = (labels, data, color, max) => ({ type: "bar", data: { labels, datasets: [{ data, backgroundColor: color || "#D9A400", borderRadius: 6 }] },
+  options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { reverse: true, beginAtZero: true, max, grid: { color: "#F0EBDD" } }, y: { position: "right", grid: { display: false } } } } });
+const barV = (labels, data, color) => ({ type: "bar", data: { labels, datasets: [{ data, backgroundColor: color || "#28323C", borderRadius: 6 }] },
+  options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: "#F0EBDD" } }, x: { grid: { display: false }, reverse: true } } } });
+function drawCharts({ cat, ptypes, ready }){
+  const T = R.tracks || [];
+  ch("c-tracks", { type: "bar", data: { labels: T.map(t => t.name), datasets: [
+      { label: "الفرق", data: T.map(t => t.teams), backgroundColor: "#28323C", borderRadius: 6 },
+      { label: "المشاركون", data: T.map(t => t.participants), backgroundColor: "#D9A400", borderRadius: 6 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { position: "bottom", rtl: true } }, scales: { x: { reverse: true, grid: { display: false } }, y: { beginAtZero: true } } } });
+  ch("c-ai-tracks", donut((R.ai_tracks || []).map(x => x.k), (R.ai_tracks || []).map(x => x.n)));
+  const c = sortEntries(cat); ch("c-cat", donut(c.map(x => x[0]), c.map(x => x[1])));
+  const g = sortEntries(R.gender || {}); ch("c-gender", donut(g.map(x => x[0]), g.map(x => x[1]), g.map(x => x[0] === "أنثى" ? "#D9A400" : x[0] === "ذكر" ? "#28323C" : "#D5D8DC")));
+  const ages = ["أقل من 18", "18–24", "25–34", "35–44", "45+", "غير محدد"].filter(k => (R.age || {})[k] != null).concat(Object.keys(R.age || {}).filter(k => !["أقل من 18","18–24","25–34","35–44","45+","غير محدد"].includes(k)));
+  ch("c-age", barV(ages, ages.map(k => R.age[k]), "#1F8A87"));
+  const sz = Object.keys(R.team_sizes || {}).sort((a, b) => a - b); ch("c-sizes", barV(sz.map(s => `${s} أعضاء`), sz.map(s => R.team_sizes[s]), "#D9A400"));
+  const pt = sortEntries(ptypes); ch("c-ptype", barH(pt.map(x => x[0]), pt.map(x => x[1]), "#28323C"));
+  const rd = sortEntries(ready); ch("c-ready", donut(rd.map(x => x[0]), rd.map(x => x[1]), ["#2E9E6B", "#D9A400", "#B9C0C7"]));
+  const H = Array.from({ length: 24 }, (_, h) => (R.ai_hours || []).find(x => x.h === h)?.n || 0);
+  ch("c-ai-hours", { type: "bar", data: { labels: H.map((_, h) => `${h}:00`), datasets: [{ data: H, backgroundColor: H.map((_, h) => h <= 5 ? "#1F8A87" : "#D9A400"), borderRadius: 4 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { reverse: true, grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } }, y: { beginAtZero: true } } } });
+  const tp = R.ai_topics || []; ch("c-ai-topics", barH(tp.map(x => x.k), tp.map(x => x.n), "#D9A400"));
+  const dd = R.ai_days || []; ch("c-ai-days", barV(dd.map(x => dAr(x.d)), dd.map(x => x.n), "#28323C"));
+  ch("c-ai-modes", donut(["محادثة وأسئلة", "تقييم الفكرة على المعايير"], [R.ai?.chats || 0, R.ai?.evaluations || 0], ["#28323C", "#D9A400"]));
+  const bandsOrder = ["أقل من 60", "60–69", "70–79", "80–89", "90–100"]; ch("c-bands", barV(bandsOrder, bandsOrder.map(k => (R.score_bands || {})[k] || 0), "#D9A400"));
+  const cr = R.criteria || []; ch("c-crit", barH(cr.map(c => c.name.split("(")[0].trim().slice(0, 38)), cr.map(c => c.avg), "#1F8A87", 5));
+  const sq = (R.survey?.questions || []).filter(q => q.type === "nps");
+  ch("c-survey", barH(sq.map(q => q.label.replace(/؟$/, "")), sq.map(q => q.avg), "#28323C", 10));
+}
+
+/* ---------- تنقّل ---------- */
+function spy(){
+  const links = [...document.querySelectorAll("nav.toc a")];
+  const obs = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); } }), { rootMargin: "-40% 0px -55% 0px" });
+  document.querySelectorAll("section.sec").forEach(s => obs.observe(s));
+}
+function exportPdf(){
+  alert("ستُفتح نافذة الطباعة: اختر «حفظ بتنسيق PDF» كوجهة، وفعّل «رسومات الخلفية» للحفاظ على ألوان التقرير.");
+  setTimeout(() => window.print(), 150);
+}
+window.addEventListener("beforeprint", () => charts.forEach(c => c.resize()));
+load();
+</script>
+</body>
+</html>

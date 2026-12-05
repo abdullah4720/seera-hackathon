@@ -77,7 +77,7 @@
         <img src="${base}qassim-logo.png" alt="" style="height:4.35em; width:auto;">
         <img src="${base}brand/chair-dark.png" alt="" style="height:4.35em; width:auto;">
       </div>
-      <div style="position:absolute; top:13.2em; left:8em; right:8em; text-align:center;">
+      <div id="cert-body" style="position:absolute; top:13.2em; left:8em; right:8em; text-align:center;">
         <img src="${base}brand/wm-dark.png" alt="${esc(brandAr)}" style="height:6.1em; width:auto;">
         <div style="font-size:2.65em; font-weight:700; color:${C.goldDeep}; margin-top:.55em; line-height:1.25;">${line(typeName)}</div>
         <div style="font-size:${fz(1.55)}; font-weight:400; color:${C.ink}; line-height:1.8; margin-top:1em;">${line(fill(intro))}</div>
@@ -85,7 +85,7 @@
         <div style="width:9.35em; height:.25em; background:linear-gradient(90deg,#8A7426,${C.gold}); margin:0 auto .8em; border-radius:2px;"></div>
         ${bodyLines.map(l => `<div style="font-size:${fz(1.6)}; font-weight:400; color:${C.ink}; line-height:1.9; text-wrap:balance;">${line(l)}</div>`).join("")}
       </div>
-      <div style="position:absolute; bottom:0; left:0; right:0; height:9.35em; background:${C.dark} url('${base}brand/band.jpg') left center / cover no-repeat;"></div>
+      <div id="cert-band" style="position:absolute; bottom:0; left:0; right:0; height:9.35em; background:${C.dark} url('${base}brand/band.jpg') left center / cover no-repeat;"></div>
       <div style="position:absolute; bottom:1.7em; left:5.45em; right:5.45em; display:flex; justify-content:space-between; align-items:flex-end; color:#E3E7EB; font-size:1.15em; line-height:1.7;">
         <div style="text-align:center;">${line(sigLabel)}<b style="display:block; color:#fff; font-size:1.25em; font-weight:700; margin-top:.15em;">${line(sigName)}</b></div>
         <div style="text-align:left; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45);">التاريخ: ${isolateNums(esc(certDate(date)))}<br>رمز التحقق: <bdi>${esc(code || "—")}</bdi></div>
@@ -102,6 +102,24 @@
     el.style.fontSize = Math.max(4, Math.min(11, availW / 87.5, availH / 61.875)) + "px";
   }
 
+  // يمنع تداخل النص مع الشريط السفلي: يصغّر محتوى الشهادة تدريجيًا حتى يتسع
+  // (يحدث عند اختلاف الخط على بعض الأجهزة أو طول الاسم/النص)
+  function shrinkToFit(){
+    const body = document.getElementById("cert-body"), band = document.getElementById("cert-band");
+    if(!body || !band) return;
+    let k = 1; body.style.fontSize = "1em"; body.style.top = "13.2em";
+    const fits = () => body.offsetTop + body.offsetHeight <= band.offsetTop - band.offsetHeight * 0.12;
+    while(!fits() && k > 0.62){
+      k = +(k - 0.03).toFixed(2);
+      body.style.fontSize = k + "em";
+      body.style.top = (13.2 - (1 - k) * 6) + "em";   // نرفع المحتوى قليلًا مع التصغير
+    }
+  }
+  async function settle(){
+    shrinkToFit();
+    if(document.fonts && document.fonts.ready){ await document.fonts.ready; shrinkToFit(); }
+  }
+
   async function download(personName){
     const btn = document.getElementById("cert-download-btn");
     const el = document.getElementById("cert-canvas");
@@ -111,6 +129,7 @@
       if(typeof html2canvas === "undefined" || !window.jspdf) throw new Error("لم تُحمَّل مكتبة التحويل — تحقق من الاتصال وأعد المحاولة");
       el.style.fontSize = "11px";                       // الحجم الكامل لأعلى دقة
       if(document.fonts && document.fonts.ready) await document.fonts.ready;
+      shrinkToFit();
       const canvas = await html2canvas(el, { scale: 3, backgroundColor: "#ffffff", useCORS: true });
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: "landscape", unit: "px", format: [canvas.width, canvas.height] });
@@ -139,7 +158,7 @@
     document.body.appendChild(overlay);
     overlay.querySelector("#cert-download-btn").addEventListener("click", () => download(data.name));
     overlay.querySelector("#cert-close-btn").addEventListener("click", () => overlay.remove());
-    fit();
+    fit(); settle();
   }
 
   window.addEventListener("resize", fit);

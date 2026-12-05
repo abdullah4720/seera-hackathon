@@ -7498,6 +7498,7 @@ async function renderJudgingSummary(){
         </div>
         <div class="field" style="margin:0;align-self:flex-end">
           <button class="btn btn-outline btn-sm" onclick="exportResultsExcel()">تصدير النتائج Excel</button>
+          <button class="btn btn-primary btn-sm" style="width:auto" onclick="exportDirectorFile()" title="المراكز الخمسة لكل مسار — بلا درجات تفصيلية">ملف العرض للمخرج</button>
         </div>
         <div class="field" style="margin:0;min-width:190px"><label>حالة الاعتماد</label>
           <select id="summary-status-filter" onchange="applySummaryFilters()">
@@ -7957,6 +7958,52 @@ async function runAutoAssign(roundId, dryRun){
 }
 
 /* ---------------- تصدير النتائج ---------------- */
+/* ---- ملف العرض للمخرج: أعلى 5 مراكز لكل مسار بقالب العرض ---- */
+async function exportDirectorFile(places = 5){
+  showToast("جاري تجهيز ملف العرض...");
+  const { data: rk, error } = await sb.from("final_rankings").select("*").order("round_order").order("track_name").order("rank_in_track");
+  if(error){ showToast("خطأ: " + error.message, true); return; }
+  if(!rk?.length){ showToast("لا توجد نتائج بعد", true); return; }
+  // آخر جولة فيها نتائج
+  const lastOrder = Math.max(...rk.map(r => r.round_order ?? 0));
+  const rows = rk.filter(r => (r.round_order ?? 0) === lastOrder && r.rank_in_track != null && r.rank_in_track <= places);
+  if(!rows.length){ showToast("لا توجد مراكز محسوبة بعد", true); return; }
+  const notApproved = rows.filter(r => r.approval_status !== "approved");
+  if(notApproved.length && !confirm(`${notApproved.length} من المراكز الأولى غير معتمدة بعد.\n\nتصدير الملف رغم ذلك؟ (سيُعلَّم غير المعتمد)`)) return;
+
+  const ids = [...new Set(rows.map(r => r.team_id))];
+  const [{ data: teams }, { data: mem }] = await Promise.all([
+    sb.from("teams").select("id, team_code").in("id", ids),
+    sb.from("team_members").select("team_id, is_leader, profiles(full_name)").in("team_id", ids)
+  ]);
+  const code = Object.fromEntries((teams || []).map(t => [t.id, t.team_code || ""]));
+  const members = {};
+  (mem || []).sort((a, b) => (b.is_leader ? 1 : 0) - (a.is_leader ? 1 : 0))
+    .forEach(m => { (members[m.team_id] ||= []).push(m.profiles?.full_name || ""); });
+
+  const PLACE = ["", "المركز الأول", "المركز الثاني", "المركز الثالث", "المركز الرابع", "المركز الخامس", "المركز السادس", "المركز السابع"];
+  const hdr = ["ترتيب العرض", "المسار", "المركز", "رقم المشروع", "اسم الفريق", "اسم المشروع", "أعضاء الفريق", "النتيجة من 100", "الاعتماد"];
+  const line = (r, i) => [i + 1, r.track_name || "", PLACE[r.rank_in_track] || `المركز ${r.rank_in_track}`, code[r.team_id] || "",
+    r.team_name || "", r.project_title || "", (members[r.team_id] || []).filter(Boolean).join("، "),
+    r.final_score != null ? Math.round(r.final_score * 20 * 10) / 10 : "", r.approval_status === "approved" ? "معتمد" : "غير معتمد"];
+  const tracks = [...new Set(rows.map(r => r.track_name))];
+  const announce = tracks.flatMap(t => rows.filter(r => r.track_name === t).sort((a, b) => b.rank_in_track - a.rank_in_track));
+  const byRank = tracks.flatMap(t => rows.filter(r => r.track_name === t).sort((a, b) => a.rank_in_track - b.rank_in_track));
+
+  const title = [["هاكثون السيرة النبوية — الفائزون (للعرض على الشاشة)"], [`تاريخ التصدير: ${new Date().toLocaleString("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh" })}`], []];
+  const mk = (list) => { const ws = XLSX.utils.aoa_to_sheet([...title, hdr, ...list.map(line)]);
+    ws["!cols"] = [{wch:10},{wch:30},{wch:15},{wch:12},{wch:34},{wch:44},{wch:60},{wch:13},{wch:11}];
+    ws["!merges"] = [{ s:{r:0,c:0}, e:{r:0,c:8} }, { s:{r:1,c:0}, e:{r:1,c:8} }];
+    return ws; };
+  const wb = XLSX.utils.book_new();
+  wb.Workbook = { Views: [{ RTL: true }] };
+  XLSX.utils.book_append_sheet(wb, mk(announce), "ترتيب الإعلان");
+  XLSX.utils.book_append_sheet(wb, mk(byRank), "حسب المركز");
+  XLSX.writeFile(wb, `هاكثون_السيرة_عرض_الفائزين_${new Date().toISOString().slice(0,10)}.xlsx`);
+  logActivity("تصدير ملف العرض للمخرج", "judging", null, { rows: rows.length, not_approved: notApproved.length });
+  showToast(`تم تصدير ${rows.length} مركزًا`);
+}
+
 async function exportResultsExcel(){
   showToast("جاري التحضير...");
 
@@ -8140,6 +8187,7 @@ async function renderRankings(){
         <button class="btn ${published ? "btn-outline" : "btn-primary"}" onclick="togglePublishRankings(${!published})">
           ${published ? "إخفاء النتائج" : "إعلان النتائج"}
         </button>
+        <button class="btn btn-outline" style="width:auto" onclick="exportDirectorFile()">ملف العرض للمخرج (Excel)</button>
       </div>
     </div>
 

@@ -2352,9 +2352,10 @@ async function fetchMyCommittee(teamId){
   // أثناء التحكيم، فالمشارك يرى الجديد بمجرد تحديث الصفحة.
   const [{ data }, { data: m }] = await Promise.all([
     sb.from("my_judging_position").select("*").eq("team_id", teamId).maybeSingle(),
-    sb.from("platform_settings").select("value").eq("key", "judging_order_mode").maybeSingle(),
+    sb.from("platform_settings").select("key,value").in("key", ["judging_order_mode","judging_board_public"]),
   ]);
-  if(data) data._rot = m?.value === "rotating";
+  const ms = Object.fromEntries((m || []).map(x => [x.key, x.value]));
+  if(data){ data._rot = ms.judging_order_mode === "rotating"; data._board = ms.judging_board_public === "true"; }
   return data || null;
 }
 
@@ -2375,7 +2376,8 @@ function jcLineHtml(c){
   const cls = st === "اكتمل التحكيم" ? "done" : st === "قيد التحكيم" ? "live" : "";
   return `<div class="jc-line ${cls}">${JC_ICON}
     <span>سوف يتم تحكيم مشروعكم من <strong>${esc(c.اللجنة)}</strong>${pos}</span>
-    ${st ? `<span class="jc-state">${esc(st)}</span>` : ""}</div>`;
+    ${st ? `<span class="jc-state">${esc(st)}</span>` : ""}
+    ${c._board ? `<a href="live.html" target="_blank" style="margin-inline-start:auto;font-weight:600;white-space:nowrap">سير التحكيم ↗</a>` : ""}</div>`;
 }
 
 async function buildMentorsSection(){

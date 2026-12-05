@@ -1,0 +1,2 @@
+-- 107: شاشة سير التحكيم (get_judging_board) — مطبّق عبر migration بنفس الاسم.
+-- يعيد أعدادًا ونسبًا فقط لكل لجنة + نهاية فترة التحكيم. مفتاح الإظهار: platform_settings.judging_board_public

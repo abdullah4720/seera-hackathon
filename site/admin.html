@@ -6646,6 +6646,13 @@ function filterJudgingViews(){
   }
 }
 
+async function toggleLiveBoard(on){
+  const { error } = await sb.from("platform_settings").upsert({ key: "judging_board_public", value: on ? "true" : "false" }, { onConflict: "key" });
+  if(error){ showToast("خطأ: " + error.message, true); return; }
+  logActivity(on ? "إظهار شاشة سير التحكيم" : "إخفاء شاشة سير التحكيم", "platform_settings", null, {});
+  showToast(on ? "أصبحت الشاشة ظاهرة" : "أُخفيت الشاشة");
+  renderJudgingProgress();
+}
 async function renderJudgingProgress(){
   const body = document.getElementById("judging-body");
   body.innerHTML = `<div class="card"><p class="hint">جارٍ التحميل...</p></div>`;
@@ -6656,7 +6663,18 @@ async function renderJudgingProgress(){
   ]);
 
   if(prog.error){
-    body.innerHTML = `<div class="card"><div class="alert alert-error">${esc(prog.error.message)}</div></div>`;
+    const { data: lbSet } = await sb.from("platform_settings").select("value").eq("key","judging_board_public").maybeSingle();
+  const lbOn = lbSet?.value === "true";
+  const lbUrl = location.origin + location.pathname.replace(/[^/]*$/, "") + "live.html";
+  const liveCard = `<div class="card" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div><strong>شاشة سير التحكيم</strong> <span class="badge ${lbOn ? "badge-green" : "badge-gray"}">${lbOn ? "ظاهرة" : "مخفية"}</span>
+      <p class="hint" style="margin:4px 0 0">نسب الإنجاز لكل لجنة والوقت المتبقي فقط — بلا درجات ولا أسماء ولا أرقام مشاريع. تظهر على الرابط العام وفي صفحات المشاركين والمحكّمين.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn btn-outline btn-sm" style="width:auto" href="${lbUrl}" target="_blank">فتح الشاشة</a>
+      <button class="btn btn-outline btn-sm" style="width:auto" onclick="navigator.clipboard.writeText('${lbUrl}');showToast('نُسخ الرابط')">نسخ الرابط</button>
+      <button class="btn ${lbOn ? "btn-outline" : "btn-primary"} btn-sm" style="width:auto" onclick="toggleLiveBoard(${!lbOn})">${lbOn ? "إخفاء الشاشة" : "إظهار الشاشة"}</button>
+    </div></div>`;
+  body.innerHTML = liveCard + `<div class="card"><div class="alert alert-error">${esc(prog.error.message)}</div></div>`;
     return;
   }
   // خطأ الأعباء كان يُبتلع، فيظهر الجدول فارغًا بلا سبب

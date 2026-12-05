@@ -806,7 +806,7 @@ async function loadAssignments(){
   jdEvals = {};
   (evalRes.data || []).forEach(e => { jdEvals[e.team_id] = e; });
   window._comCard = await buildCommitteeCard(comRes.data?.committee_id);
-  const { data: ordSt } = await sb.from("platform_settings").select("key,value").in("key", ["judging_order_mode","judging_present_min","judging_qa_min","judging_start_at"]);
+  const { data: ordSt } = await sb.from("platform_settings").select("key,value").in("key", ["judging_order_mode","judging_present_min","judging_qa_min","judging_start_at","judging_board_public"]);
   window._ordS = Object.fromEntries((ordSt || []).map(r => [r.key, r.value]));
 
   if(!jdProjects.some(p => p.is_assigned)){
@@ -879,6 +879,7 @@ function orderNoteHtml(){
   const rot = S.judging_order_mode === "rotating";
   return `<div class="alert" style="display:block;background:#eef4fb;color:#1f4e79;margin-bottom:14px"><i data-lucide="clock" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i>
     المدة الاسترشادية لكل مشروع: نحو <bdi>${pm}</bdi> دقائق للعرض و<bdi>${qm}</bdi> دقائق للأسئلة.
+    ${S.judging_board_public === "true" ? `<a href="live.html" target="_blank" style="float:left;font-weight:600">سير التحكيم في كل اللجان ↗</a>` : ""}
     ${rot ? "الترتيب أدناه خاص بك: زملاؤك في اللجنة يبدؤون من مشاريع أخرى، فالتزم بترتيبك ليُقيَّم كل مشروع دون ازدحام." : "تنتقل اللجنة معًا بالترتيب أدناه."}</div>`;
 }
 

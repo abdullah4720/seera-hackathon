@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سير التحكيم | هاكثون السيرة النبوية</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<style>
+:root{--navy:#28323C;--navy2:#3A4754;--gold:#D9A400;--gold-l:#F7C30D;--green:#3DBE8B;--muted:#8FA6BC;--line:rgba(255,255,255,.12)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#1B232B}
+body{font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1200px 700px at 50% -10%,#3A4754,#1B232B 62%) fixed}
+.wrap{max-width:1500px;margin:0 auto;padding:clamp(18px,3vw,40px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:clamp(18px,3vw,34px)}
+header img{height:clamp(40px,5vw,64px)}
+.ttl h1{margin:0;font-size:clamp(24px,3.2vw,44px);font-weight:700}
+.ttl p{margin:4px 0 0;color:var(--muted);font-size:clamp(13px,1.3vw,17px)}
+.live{display:inline-flex;align-items:center;gap:8px;color:var(--gold-l);font-weight:600;font-size:clamp(13px,1.2vw,16px)}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--gold-l);box-shadow:0 0 0 0 rgba(247,195,13,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(247,195,13,0)}100%{box-shadow:0 0 0 0 rgba(247,195,13,0)}}
+.hero{display:grid;grid-template-columns:1.6fr 1fr;gap:clamp(14px,2vw,24px);margin-bottom:clamp(14px,2vw,24px)}
+.panel{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,2.4vw,30px)}
+.big{display:flex;align-items:baseline;gap:14px}
+.big b{font-size:clamp(48px,7vw,96px);line-height:1;color:var(--gold-l);font-weight:700}
+.big span{color:var(--muted);font-size:clamp(14px,1.4vw,19px)}
+.bar{height:16px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:18px}
+.bar > div{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--gold-l));transition:width 1s ease}
+.sub{display:flex;gap:24px;margin-top:14px;color:#D5DCE3;font-size:clamp(13px,1.3vw,17px);flex-wrap:wrap}
+.sub em{font-style:normal;color:#fff;font-weight:700}
+.clock b{display:block;font-size:clamp(40px,5.4vw,76px);font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.clock span{color:var(--muted);font-size:clamp(13px,1.3vw,17px)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(12px,1.6vw,20px)}
+.com h3{margin:0 0 12px;font-size:clamp(17px,1.7vw,23px);display:flex;justify-content:space-between;align-items:center}
+.com h3 small{color:var(--gold-l);font-size:clamp(16px,1.6vw,22px)}
+.com .bar{height:10px;margin-top:0}
+.dots{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.dots i{width:clamp(16px,1.6vw,22px);height:clamp(16px,1.6vw,22px);border-radius:6px;background:rgba(255,255,255,.12)}
+.dots i.live{background:var(--gold)}
+.dots i.done{background:var(--green)}
+.legend{display:flex;gap:22px;justify-content:center;margin-top:clamp(16px,2vw,26px);color:#D5DCE3;font-size:clamp(12px,1.2vw,15px)}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.com.finished{border-color:rgba(61,190,139,.55);background:rgba(61,190,139,.08)}
+.off{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--muted)}
+.off img{height:70px;margin-bottom:24px}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}.hero{grid-template-columns:1fr}}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="off">جارٍ التحميل…</div></div>
+<script>
+const sb = supabase.createClient(window.SEERA_CONFIG.SUPABASE_URL, window.SEERA_CONFIG.SUPABASE_ANON_KEY);
+let endAt = null;
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function tick(){
+  const el = document.getElementById("clock"); if(!el) return;
+  if(!endAt){ el.textContent = "—"; return; }
+  let s = Math.max(0, Math.floor((endAt - Date.now()) / 1000));
+  const h = Math.floor(s / 3600); s %= 3600; const m = Math.floor(s / 60); s %= 60;
+  el.textContent = s + m + h === 0 ? "انتهى" : [h, m, s].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+async function load(){
+  const { data, error } = await sb.rpc("get_judging_board");
+  const app = document.getElementById("app");
+  if(error){ app.innerHTML = `<div class="off">تعذّر التحميل — يُعاد المحاولة تلقائيًا</div>`; return; }
+  if(!data?.enabled){
+    app.innerHTML = `<div class="off"><img src="brand/wm-white.png" alt=""><h2 style="color:#fff;margin:0 0 8px">سير التحكيم</h2>غير متاحة حاليًا</div>`;
+    return;
+  }
+  endAt = data.end_at ? new Date(data.end_at).getTime() : null;
+  const coms = data.committees || [];
+  app.innerHTML = `
+    <header>
+      <img src="brand/wm-white.png" alt="هاكثون السيرة النبوية">
+      <div class="ttl" style="text-align:center"><h1>سير التحكيم</h1><p>تتحدّث الشاشة تلقائيًا</p></div>
+      <div class="live"><i></i> مباشر</div>
+    </header>
+    <div class="hero">
+      <div class="panel">
+        <div class="big"><b><bdi>${pct(data.evals_done, data.evals)}٪</bdi></b><span>من التقييمات أُنجزت</span></div>
+        <div class="bar"><div style="width:${pct(data.evals_done, data.evals)}%"></div></div>
+        <div class="sub">
+          <span>اكتمل تحكيم <em><bdi>${data.teams_done}</bdi></em> من <em><bdi>${data.teams}</bdi></em> مشروعًا</span>
+          <span>لجان أنهت التحكيم: <em><bdi>${coms.filter(c => c.teams_done === c.teams).length}</bdi></em> من <em><bdi>${coms.length}</bdi></em></span>
+        </div>
+      </div>
+      <div class="panel clock"><span>الوقت المتبقي على نهاية التحكيم</span><b id="clock">—</b></div>
+    </div>
+    <div class="grid">
+      ${coms.map(c => {
+        const done = c.teams_done, live = c.teams_live, wait = c.teams - done - live;
+        return `<div class="panel com ${done === c.teams ? "finished" : ""}">
+          <h3>${esc(c.name)} <small><bdi>${pct(c.evals_done, c.evals)}٪</bdi></small></h3>
+          <div class="bar"><div style="width:${pct(c.evals_done, c.evals)}%"></div></div>
+          <div class="dots">${'<i class="done"></i>'.repeat(done)}${'<i class="live"></i>'.repeat(live)}${'<i></i>'.repeat(Math.max(0, wait))}</div>
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i> اكتمل تحكيمه</span>
+      <span><i style="background:var(--gold)"></i> قيد التحكيم</span>
+      <span><i style="background:rgba(255,255,255,.12)"></i> بانتظار الدور</span>
+    </div>`;
+  tick();
+}
+load(); setInterval(load, 30000); setInterval(tick, 1000);
+</script>
+</body>
+</html>

@@ -5811,6 +5811,20 @@ async function buildDataWorkbook(kind){
 
 /* ---------------- ترتيب التحكيم: موحّد أو متناوب ---------------- */
 async function renderJudgingOrder(){
+  try{ await renderJudgingOrderInner(); }
+  catch(e){
+    console.error(e);
+    const body = document.getElementById("judging-body");
+    if(body) body.innerHTML = `<div class="card"><div class="alert alert-error">تعذّر عرض جدول الترتيب: ${esc(e.message || String(e))}</div>
+      <button class="btn btn-outline btn-sm" style="width:auto;margin-top:10px" onclick="renumberAllOrdersFromOrder()">إعادة ترقيم المشاريع تلقائيًا ثم المحاولة</button></div>`;
+  }
+}
+async function renumberAllOrdersFromOrder(){
+  const { data, error } = await sb.rpc("renumber_committee_order", { p_committee_id: null, p_round_id: null });
+  if(error || !data?.success){ showToast(data?.error || error?.message || "تعذّر الترقيم", true); return; }
+  showToast("تم الترقيم"); renderJudgingOrder();
+}
+async function renderJudgingOrderInner(){
   const body = document.getElementById("judging-body");
   body.innerHTML = `<div class="card"><p class="hint">جارٍ التحميل...</p></div>`;
   const [{ data: round }, { data: st }] = await Promise.all([
@@ -5823,6 +5837,11 @@ async function renderJudgingOrder(){
   const { data: rows, error } = await sb.rpc("judging_rotation_schedule", { p_round_id: round.id });
   if(error){ body.innerHTML = `<div class="card"><div class="alert alert-error">${esc(error.message)}</div></div>`; return; }
   window._ordRows = rows || [];
+  if((rows || []).some(r => r.slot == null || r.base_order == null)){
+    body.innerHTML = `<div class="card"><div class="alert alert-error">بعض المشاريع المسندة بلا ترتيب داخل لجنتها.</div>
+      <button class="btn btn-primary btn-sm" style="width:auto;margin-top:10px" onclick="renumberAllOrdersFromOrder()">ترقيم المشاريع تلقائيًا (برقم المشروع)</button></div>`;
+    return;
+  }
   const mode = S.judging_order_mode === "rotating" ? "rotating" : "same";
   const pm = +S.judging_present_min || 5, qm = +S.judging_qa_min || 5, slotMin = pm + qm;
   const start = S.judging_start_at ? new Date(S.judging_start_at + ":00+03:00") : null;

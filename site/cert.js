@@ -83,7 +83,7 @@
         <div style="font-size:${fz(1.55)}; font-weight:400; color:${C.ink}; line-height:1.8; margin-top:1em;">${line(fill(intro))}</div>
         <div style="font-size:${fz(2.9)}; font-weight:700; color:${C.dark}; margin:.25em 0 .3em; line-height:1.35;">${line(name)}</div>
         <div style="width:9.35em; height:.25em; background:linear-gradient(90deg,#8A7426,${C.gold}); margin:0 auto .8em; border-radius:2px;"></div>
-        ${bodyLines.map(l => `<div style="font-size:${fz(1.72)}; font-weight:500; color:${C.dark}; line-height:1.9; text-wrap:balance;">${line(l)}</div>`).join("")}
+        ${bodyLines.map(l => `<div style="font-size:${fz(1.6)}; font-weight:400; color:${C.ink}; line-height:1.9; text-wrap:balance;">${line(l)}</div>`).join("")}
       </div>
       <div style="position:absolute; bottom:0; left:0; right:0; height:9.35em; background:${C.dark} url('${base}brand/band.jpg') left center / cover no-repeat;"></div>
       <div style="position:absolute; bottom:1.7em; left:5.45em; right:5.45em; display:flex; justify-content:space-between; align-items:flex-end; color:#E3E7EB; font-size:1.15em; line-height:1.7;">

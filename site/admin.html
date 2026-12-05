@@ -7966,8 +7966,14 @@ async function exportDirectorFile(places = 5){
   if(!rk?.length){ showToast("لا توجد نتائج بعد", true); return; }
   // آخر جولة فيها نتائج
   const lastOrder = Math.max(...rk.map(r => r.round_order ?? 0));
-  const rows = rk.filter(r => (r.round_order ?? 0) === lastOrder && r.rank_in_track != null && r.rank_in_track <= places);
-  if(!rows.length){ showToast("لا توجد مراكز محسوبة بعد", true); return; }
+  // الترتيب يُحسب هنا من النتيجة (نفس قاعدة القاعدة: الأعلى ثم الأقل تفاوتًا)، ليعمل حتى قبل اكتمال الاعتماد
+  const cur = rk.filter(r => (r.round_order ?? 0) === lastOrder && r.final_score != null);
+  [...new Set(cur.map(r => r.track_name))].forEach(t => {
+    const list = cur.filter(r => r.track_name === t).sort((a, b) => (b.final_score - a.final_score) || ((a.spread ?? 0) - (b.spread ?? 0)));
+    list.forEach((r, i) => { const p = list[i - 1]; r._rank = (p && p.final_score === r.final_score && (p.spread ?? 0) === (r.spread ?? 0)) ? p._rank : i + 1; });
+  });
+  const rows = cur.filter(r => r._rank <= places).map(r => ({ ...r, rank_in_track: r._rank }));
+  if(!rows.length){ showToast("لا توجد درجات بعد", true); return; }
   const notApproved = rows.filter(r => r.approval_status !== "approved");
   if(notApproved.length && !confirm(`${notApproved.length} من المراكز الأولى غير معتمدة بعد.\n\nتصدير الملف رغم ذلك؟ (سيُعلَّم غير المعتمد)`)) return;
 

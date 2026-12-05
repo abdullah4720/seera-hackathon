@@ -77,16 +77,16 @@
         <img src="${base}qassim-logo.png" alt="" style="height:4.35em; width:auto;">
         <img src="${base}brand/chair-dark.png" alt="" style="height:4.35em; width:auto;">
       </div>
-      <div style="position:absolute; top:13.2em; left:8em; right:8em; text-align:center;">
+      <div style="position:absolute; top:13.2em; left:6.5em; right:6.5em; text-align:center;">
         <img src="${base}brand/wm-dark.png" alt="${esc(brandAr)}" style="height:6.1em; width:auto;">
         <div style="font-size:2.65em; font-weight:700; color:${C.goldDeep}; margin-top:.55em; line-height:1.25;">${line(typeName)}</div>
-        <div style="font-size:${fz(1.33)}; color:${C.ink}; line-height:1.9; margin-top:1.2em;">${line(fill(intro))}</div>
-        <div style="font-size:${fz(2.8)}; font-weight:700; color:${C.dark}; margin:.25em 0 .3em; line-height:1.35;">${line(name)}</div>
+        <div style="font-size:${fz(1.6)}; font-weight:600; color:${C.ink}; line-height:1.8; margin-top:1em;">${line(fill(intro))}</div>
+        <div style="font-size:${fz(3.1)}; font-weight:700; color:${C.dark}; margin:.25em 0 .3em; line-height:1.35;">${line(name)}</div>
         <div style="width:9.35em; height:.25em; background:linear-gradient(90deg,#8A7426,${C.gold}); margin:0 auto .8em; border-radius:2px;"></div>
-        ${bodyLines.map(l => `<div style="font-size:${fz(1.33)}; color:${C.ink}; line-height:1.9;">${line(l)}</div>`).join("")}
+        ${bodyLines.map(l => `<div style="font-size:${fz(1.9)}; font-weight:700; color:${C.dark}; line-height:1.75; margin-bottom:.15em;">${line(l)}</div>`).join("")}
       </div>
       <div style="position:absolute; bottom:0; left:0; right:0; height:9.35em; background:${C.dark} url('${base}brand/band.jpg') left center / cover no-repeat;"></div>
-      <div style="position:absolute; bottom:1.7em; left:5.45em; right:5.45em; display:flex; justify-content:space-between; align-items:flex-end; color:#C9CFD6; font-size:1em; line-height:1.7;">
+      <div style="position:absolute; bottom:1.7em; left:5.45em; right:5.45em; display:flex; justify-content:space-between; align-items:flex-end; color:#E3E7EB; font-size:1.15em; line-height:1.7;">
         <div style="text-align:center;">${line(sigLabel)}<b style="display:block; color:#fff; font-size:1.25em; font-weight:700; margin-top:.15em;">${line(sigName)}</b></div>
         <div style="text-align:left; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.45);">التاريخ: ${isolateNums(esc(certDate(date)))}<br>رمز التحقق: <bdi>${esc(code || "—")}</bdi></div>
       </div>

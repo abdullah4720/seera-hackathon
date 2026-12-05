@@ -1,0 +1,1 @@
+-- 109: teams.judging_absent + استبعاد الغائبين من get_judging_board (مطبّق عبر migration)

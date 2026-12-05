@@ -111,7 +111,7 @@ function build(d, preview){
     </header>
 
     <div class="side r">
-      <div class="tile"><div class="k">إجمالي المشاريع</div><div class="v"><span id="v-total">0</span><small>مشروعًا</small></div></div>
+      <div class="tile"><div class="k">المشاريع المشاركة في التحكيم</div><div class="v"><span id="v-total">0</span><small>مشروعًا</small></div>${d.absent ? `<div class="k" style="font-size:14px;margin-top:2px">لا تشمل ${d.absent} مشاريع غائبة</div>` : ""}</div>
       <div class="tile"><div class="k"><i style="background:var(--gold-l)"></i> اكتمل تحكيمها</div><div class="v"><span id="v-done">0</span></div></div>
       <div class="tile"><div class="k"><i style="background:#E9D9A6"></i> قيد التحكيم</div><div class="v"><span id="v-live">0</span></div></div>
       <div class="tile"><div class="k"><i style="background:rgba(255,255,255,.18)"></i> بانتظار الدور</div><div class="v"><span id="v-wait">0</span></div></div>

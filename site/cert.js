@@ -52,7 +52,9 @@
     return shared;
   }
 
-  function markup({ name, typeName, text, roleKey, code, date, introText, signatureLabel, signatureName }){
+  function markup({ name, typeName, text, roleKey, code, date, introText, signatureLabel, signatureName, sigLabelOverride, sigNameOverride }){
+    signatureLabel = signatureLabel || sigLabelOverride || null;
+    signatureName  = signatureName  || sigNameOverride  || null;
     const S = shared || {};
     const brandAr  = S.cert_brand_ar  || "هاكثون السيرة النبوية";
     const brandEn  = S.cert_brand_en  || "Prophetic Seerah Hackathon";

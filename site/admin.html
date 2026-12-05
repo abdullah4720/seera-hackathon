@@ -352,7 +352,10 @@
   .tcode{display:inline-block;background:var(--gold);color:#28323C;font-weight:700;font-size:12.5px;letter-spacing:.4px;padding:2px 10px;border-radius:7px;line-height:1.55;unicode-bidi:isolate;vertical-align:middle;font-family:inherit}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
+<script src="cert.js"></script>
 </head>
 <body>
 
@@ -8354,7 +8357,8 @@ async function previewCertTypeDesign(){
     typeName, text, introText,
     sigLabelOverride: sigLabel || null,
     sigNameOverride: sigName || null,
-    code: "ENF-XXXX-0000",
+    roleKey: document.getElementById("f-cert-role")?.value || "participant",
+    code: "SEERA-XXXX-0000",
     date: new Date().toISOString()
   });
 }
@@ -8511,6 +8515,7 @@ function applyCertTextSuggestion(kind){
     winner: "نشهد بفوز {{name}} ضمن هاكثون السيرة النبوية تقديرًا للتميّز والإبداع بالفكرة المقدَّمة، بتاريخ {{date}}.",
   };
   document.getElementById("f-cert-text").value = suggestions[kind] || "";
+  updateCertTextPreview();
 }
 function selectBadgeIcon(icon){
   document.getElementById("f-cert-badge-icon").value = icon;
@@ -8550,7 +8555,9 @@ async function saveCertType(id){
 }
 
 /* معاينة تصميم الشهادة: التصميم الموحّد بهوية السيرة في cert.js */
-async function openCertOverlay(data){ SeeraCert.open(Object.assign({ roleKey: "participant" }, data)); }
+async function openCertOverlay(data){
+  if(!window.SeeraCert){ showToast("تعذّر تحميل تصميم الشهادة — حدّث الصفحة", true); return; }
+  SeeraCert.open(Object.assign({ roleKey: "participant" }, data)); }
 
 async function loadSurveyStats(){
   const box = document.getElementById("survey-stats");

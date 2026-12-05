@@ -179,7 +179,7 @@ serve(async (req) => {
               <td dir="rtl" style="padding:2px 14px 2px 0; text-align:right; font-family:'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;">
                 <div style="font-size:11.5px; color:#6B7480; margin-bottom:2px;">اللجنة المنظمة</div>
                 <div style="font-size:16px; font-weight:bold; color:#28323C; margin-bottom:6px;">هاكثون السيرة النبوية</div>
-                <div style="font-size:12px; color:#3A4450; line-height:1.7;">كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة النبوية</div>
+                <div style="font-size:12px; color:#3A4450; line-height:1.7;">كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة والرسول صلى الله عليه وسلم</div>
                 <div style="font-size:12px; color:#3A4450; line-height:1.7;">جامعة القصيم</div>
                 <div style="font-size:11.5px; margin-top:6px;"><a href="${SITE_BASE_URL}" style="color:#B58900; text-decoration:none;" dir="ltr">${siteHost}</a></div>
               </td>

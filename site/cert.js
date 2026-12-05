@@ -58,7 +58,7 @@
     const S = shared || {};
     const brandAr  = S.cert_brand_ar  || "هاكثون السيرة النبوية";
     const brandEn  = S.cert_brand_en  || "Prophetic Seerah Hackathon";
-    const intro    = introText || S.cert_intro || "يشهد كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة النبوية بجامعة القصيم بأنّ";
+    const intro    = introText || S.cert_intro || "يشهد كرسي الشيخ عبدالله بن صالح الراشد الحميد لخدمة السيرة والرسول صلى الله عليه وسلم بجامعة القصيم بأنّ";
     const sigLabel = signatureLabel || S.cert_signature_label || "مع خالص الشكر والتقدير،";
     const sigName  = signatureName || S.cert_signature_name || "اللجنة المنظمة لهاكثون السيرة النبوية";
     const scale    = parseFloat(S.cert_body_scale) || 1;

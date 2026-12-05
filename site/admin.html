@@ -7975,7 +7975,7 @@ async function exportDirectorFile(places = 5){
   const rows = cur.filter(r => r._rank <= places).map(r => ({ ...r, rank_in_track: r._rank }));
   if(!rows.length){ showToast("لا توجد درجات بعد", true); return; }
   const notApproved = rows.filter(r => r.approval_status !== "approved");
-  if(notApproved.length && !confirm(`${notApproved.length} من المراكز الأولى غير معتمدة بعد.\n\nتصدير الملف رغم ذلك؟ (سيُعلَّم غير المعتمد)`)) return;
+  if(notApproved.length && !confirm(`${notApproved.length} من المراكز الأولى غير معتمدة بعد — الترتيب مبدئي وقد يتغيّر.\n\nتصدير الملف رغم ذلك؟`)) return;
 
   const ids = [...new Set(rows.map(r => r.team_id))];
   const [{ data: teams }, { data: mem }] = await Promise.all([
@@ -7988,18 +7988,17 @@ async function exportDirectorFile(places = 5){
     .forEach(m => { (members[m.team_id] ||= []).push(m.profiles?.full_name || ""); });
 
   const PLACE = ["", "المركز الأول", "المركز الثاني", "المركز الثالث", "المركز الرابع", "المركز الخامس", "المركز السادس", "المركز السابع"];
-  const hdr = ["ترتيب العرض", "المسار", "المركز", "رقم المشروع", "اسم الفريق", "اسم المشروع", "أعضاء الفريق", "النتيجة من 100", "الاعتماد"];
+  const hdr = ["ترتيب العرض", "المسار", "المركز", "رقم المشروع", "اسم الفريق", "أعضاء الفريق"];
   const line = (r, i) => [i + 1, r.track_name || "", PLACE[r.rank_in_track] || `المركز ${r.rank_in_track}`, code[r.team_id] || "",
-    r.team_name || "", r.project_title || "", (members[r.team_id] || []).filter(Boolean).join("، "),
-    r.final_score != null ? Math.round(r.final_score * 20 * 10) / 10 : "", r.approval_status === "approved" ? "معتمد" : "غير معتمد"];
+    r.team_name || "", (members[r.team_id] || []).filter(Boolean).join("، ")];
   const tracks = [...new Set(rows.map(r => r.track_name))];
   const announce = tracks.flatMap(t => rows.filter(r => r.track_name === t).sort((a, b) => b.rank_in_track - a.rank_in_track));
   const byRank = tracks.flatMap(t => rows.filter(r => r.track_name === t).sort((a, b) => a.rank_in_track - b.rank_in_track));
 
   const title = [["هاكثون السيرة النبوية — الفائزون (للعرض على الشاشة)"], [`تاريخ التصدير: ${new Date().toLocaleString("ar-SA-u-nu-latn", { timeZone: "Asia/Riyadh" })}`], []];
   const mk = (list) => { const ws = XLSX.utils.aoa_to_sheet([...title, hdr, ...list.map(line)]);
-    ws["!cols"] = [{wch:10},{wch:30},{wch:15},{wch:12},{wch:34},{wch:44},{wch:60},{wch:13},{wch:11}];
-    ws["!merges"] = [{ s:{r:0,c:0}, e:{r:0,c:8} }, { s:{r:1,c:0}, e:{r:1,c:8} }];
+    ws["!cols"] = [{wch:10},{wch:30},{wch:15},{wch:12},{wch:40},{wch:70}];
+    ws["!merges"] = [{ s:{r:0,c:0}, e:{r:0,c:5} }, { s:{r:1,c:0}, e:{r:1,c:5} }];
     return ws; };
   const wb = XLSX.utils.book_new();
   wb.Workbook = { Views: [{ RTL: true }] };

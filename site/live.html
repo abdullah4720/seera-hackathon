@@ -70,7 +70,8 @@ async function load(){
   const { data, error } = await sb.rpc("get_judging_board");
   const app = document.getElementById("app");
   if(error){ app.innerHTML = `<div class="off">تعذّر التحميل — يُعاد المحاولة تلقائيًا</div>`; return; }
-  if(!data?.enabled){
+  const preview = !data?.enabled && Array.isArray(data?.committees);
+  if(!data?.enabled && !preview){
     app.innerHTML = `<div class="off"><img src="brand/wm-white.png" alt=""><h2 style="color:#fff;margin:0 0 8px">سير التحكيم</h2>غير متاحة حاليًا</div>`;
     return;
   }
@@ -80,7 +81,7 @@ async function load(){
     <header>
       <img src="brand/wm-white.png" alt="هاكثون السيرة النبوية">
       <div class="ttl" style="text-align:center"><h1>سير التحكيم</h1><p>تتحدّث الشاشة تلقائيًا</p></div>
-      <div class="live"><i></i> مباشر</div>
+      <div class="live">${preview ? '<span style="color:#F7C30D;background:rgba(247,195,13,.12);padding:4px 10px;border-radius:8px">معاينة للإدارة — مخفية عن العامة</span>' : '<i></i> مباشر'}</div>
     </header>
     <div class="hero">
       <div class="panel">

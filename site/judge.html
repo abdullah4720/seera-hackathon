@@ -865,7 +865,9 @@ function renderJudgeList(){
   if(window.lucide) lucide.createIcons();
 }
 
+// الأوقات لا تُعرض للمحكّم (تخفيفًا للضغط عند امتداد الأسئلة) — تبقى في جدول الإدارة فقط
 function slotTime(n){
+  return "";
   const S = window._ordS || {}; if(!S.judging_start_at || !n) return "";
   const st = new Date(S.judging_start_at + ":00+03:00"); if(isNaN(st)) return "";
   const m = (+S.judging_present_min || 5) + (+S.judging_qa_min || 5);
@@ -876,7 +878,7 @@ function orderNoteHtml(){
   const pm = +S.judging_present_min || 5, qm = +S.judging_qa_min || 5;
   const rot = S.judging_order_mode === "rotating";
   return `<div class="alert" style="display:block;background:#eef4fb;color:#1f4e79;margin-bottom:14px"><i data-lucide="clock" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i>
-    لكل مشروع <bdi>${pm}</bdi> دقائق للعرض و<bdi>${qm}</bdi> دقائق للأسئلة.
+    المدة الاسترشادية لكل مشروع: نحو <bdi>${pm}</bdi> دقائق للعرض و<bdi>${qm}</bdi> دقائق للأسئلة.
     ${rot ? "الترتيب أدناه خاص بك: زملاؤك في اللجنة يبدؤون من مشاريع أخرى، فالتزم بترتيبك ليُقيَّم كل مشروع دون ازدحام." : "تنتقل اللجنة معًا بالترتيب أدناه."}</div>`;
 }
 

@@ -6753,7 +6753,7 @@ async function renderJudging(){
   const jMap = {};
   (judgingDates||[]).forEach(r => jMap[r.key] = r.value);
   const judgingWindowNote = (jMap.judging_start_date || jMap.judging_end_date)
-    ? `<p class="hint" style="margin:-6px 0 14px;padding:8px 12px;background:#f8f9fb;border-radius:8px"><i data-lucide="calendar" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> فترة التحكيم المحددة: ${jMap.judging_start_date ? fmtDate(jMap.judging_start_date) : "—"} → ${jMap.judging_end_date ? fmtDate(jMap.judging_end_date) : "—"} (عدّلها من صفحة "نظرة عامة")</p>`
+    ? `<p class="hint" style="margin:-6px 0 14px;padding:8px 12px;background:#f8f9fb;border-radius:8px"><i data-lucide="calendar" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> فترة التحكيم المحددة: ${jMap.judging_start_date ? fmtDate(jMap.judging_start_date) : "—"} → ${jMap.judging_end_date ? fmtDate(jMap.judging_end_date) : "—"} (عدّلها من «الإعدادات العامة» ← أيام التحكيم)</p>`
     : "";
 
   main.innerHTML = `<div class="page-header"><div><h1>التحكيم</h1><p>إدارة جولات التحكيم ومعايير التقييم وتعيين المحكّمين ونتائج الفرق</p></div></div>

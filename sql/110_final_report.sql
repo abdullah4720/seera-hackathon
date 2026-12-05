@@ -184,3 +184,5 @@ grant execute on function public.get_report_project_images() to authenticated;
 
 -- معرض صور التقرير: قائمة {path, cat, caption, date} لملفات report-images/final/...
 insert into public.platform_settings(key, value) values ('report_gallery', '[]') on conflict (key) do nothing;
+
+-- 111: get_report_extras() — لجان التحكيم، ميل المحكّمين (مجهول)، المعايير حسب المسار، أسماء المرشدين والمحكّمين والمنظمين، نصوص الاستبيان. (مطبّق عبر migration 111_report_extras)

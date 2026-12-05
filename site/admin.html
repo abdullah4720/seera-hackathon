@@ -9209,7 +9209,7 @@ async function renderFinalReportPage(){
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px solid var(--gold)"><div><strong>التقرير الختامي التفاعلي</strong><p class="hint" style="margin:4px 0 0">تقرير مؤسسي شامل بـ15 قسمًا: الإحصائيات، والمرشد الذكي، وبطاقة لكل مشروع، والفائزون، ومعرض الصور — قابل للطباعة والحفظ PDF</p></div><a class="btn btn-primary" style="width:auto" href="final-report.html" target="_blank" rel="noopener">فتح التقرير الختامي</a></div>
     <div class="card">
       <h3 style="margin:0 0 10px">محتويات التقرير</h3>
-      <p class="hint" style="margin-bottom:16px">الغلاف · نبذة عن البرنامج · مسارات الهاكثون · نظرة عامة · توزيع المسارات · حالة الفرق · الإرشاد والتحكيم · الشهادات الصادرة · الرضا والتقييم · لقطات من الفعالية · الختام</p>
+      <p class="hint" style="margin-bottom:16px">الغلاف · نبذة عن البرنامج · مسارات الهاكثون · نظرة عامة · توزيع المسارات · حالة الفرق · الإرشاد والتحكيم · الشهادات الصادرة · الرضا والتقييم · آراء المشاركين ومقترحاتهم · أداء لجان التحكيم · تجانس التقييم ومقارنة المسارين · الجهات التعليمية · المرشدون والمحكّمون وفريق التنظيم بالأسماء · لقطات من الفعالية · الختام</p>
       <button class="btn btn-primary" id="gen-report-btn" onclick="generateFinalReport()"><i data-lucide="inbox" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> توليد وتحميل التقرير</button>
       <div id="report-progress" class="hint" style="margin-top:12px"></div>
     </div>
@@ -9551,15 +9551,153 @@ async function generateFinalReport(){
   }
 
   // ============================================================
+  // شرائح إضافية: آراء المشاركين، أداء التحكيم، الجهات التعليمية، فريق العمل
+  // ============================================================
+  progress.textContent = "جاري إعداد الشرائح الإضافية...";
+  const [repRes, extRes] = await Promise.all([sb.rpc("get_final_report"), sb.rpc("get_report_extras")]);
+  const REP = repRes.data || {}, EXT = extRes.data || {};
+  if(repRes.error || extRes.error) console.error(repRes.error || extRes.error);
+  const hdr = (t, al) => ({ text: t, options: { bold: true, color: WHITE, fill: { color: NAVY }, fontFace: FONT, fontSize: 11, align: al || "right" } });
+  const cutT = (t, n) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+  const tblOpts = (y, colW, fs) => ({ x: 0.5, y, w: 12.3, colW, fontSize: fs || 10.5, color: INK, fontFace: FONT, align: "right", border: { type: "solid", color: "E6E1D3", pt: 0.75 }, autoPage: false });
+
+  // ---- 1) آراء المشاركين ومقترحاتهم ----
+  const texts = EXT.survey_text || [];
+  if(texts.length){
+    s = pptx.addSlide(); s.background = { color: WHITE };
+    addEyebrow(s, "صوت المشاركين");
+    addTitle(s, "آراء المشاركين ومقترحاتهم");
+    const themes = [
+      ["إشادة بالتنظيم والتجربة", /شكر|جميل|رائع|متميز|ماقصر|العافي|استمتع|تنظيم رائع|❤|🩶/],
+      ["آلية التحكيم والتفاعل مع المحكّمين", /تحكيم|محكم|المحكمين|التقييم/],
+      ["التغذية الراجعة وأسباب النتائج", /سبب|ملاحظ|تطوير أفكار|نصائح/],
+      ["الوقت ومدة الهاكثون", /وقت|يوم زيادة|ضيق/],
+      ["الجوائز والتكريم", /جائز|درع|المراكز|تكريم|المكرّم/],
+      ["التوضيح والمعلومات", /توضيح|التوضيح|شرح/],
+      ["التطوع والنسخ القادمة", /تطوع|نسخة قادمة|النسخ القادمة/]
+    ].map(([k, re]) => [k, texts.filter(t => re.test(t)).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    s.addText(`${texts.length} مشاركًا كتبوا ملاحظات أو مقترحات في استبيان التقييم. تصنيف الموضوعات (قد تتناول الملاحظة الواحدة أكثر من موضوع):`,
+      { x: 0.5, y: 1.45, w: 12.3, h: 0.4, fontSize: 12, color: GRAY_TXT, align: "right", fontFace: FONT });
+    const maxT = Math.max(1, ...themes.map(x => x[1]));
+    themes.forEach(([k, n], i) => {
+      const y = 2.0 + i * 0.5;
+      s.addText(k, { x: 9.0, y, w: 3.8, h: 0.4, fontSize: 11.5, color: NAVY, align: "right", fontFace: FONT, valign: "middle" });
+      s.addShape(pptx.ShapeType.roundRect, { x: 6.9 + (2.0 - 2.0 * n / maxT), y: y + 0.1, w: 2.0 * n / maxT, h: 0.22, rectRadius: 0.05, fill: { color: GOLD }, line: { type: "none" } });
+      s.addText(String(n), { x: 6.3, y, w: 0.55, h: 0.4, fontSize: 11, bold: true, color: NAVY, align: "center", fontFace: FONT, valign: "middle" });
+    });
+    const quotes = texts.filter(t => !/^(ما ?قصرتو|هاكثون جدا|الله يعطيكم)/.test(t) && t.length > 12)
+      .sort((a, b) => b.length - a.length).slice(0, 4).map(t => cutT(t, 210));
+    quotes.forEach((q, i) => {
+      const y = 1.95 + i * 1.18;
+      s.addShape(pptx.ShapeType.roundRect, { x: 0.5, y, w: 5.6, h: 1.05, rectRadius: 0.08, fill: { color: BG_LIGHT }, line: { type: "none" } });
+      s.addText(`«${q}»`, { x: 0.65, y: y + 0.05, w: 5.3, h: 0.95, fontSize: 9.5, color: NAVY, align: "right", fontFace: FONT, valign: "middle", lineSpacingMultiple: 1.15 });
+    });
+    s.addText("الاقتباسات من إجابات الاستبيان كما كتبها المشاركون، دون ذكر أسمائهم.", { x: 0.5, y: 6.55, w: 12.3, h: 0.28, fontSize: 9, color: GRAY_LIGHT, align: "right", fontFace: FONT });
+    addFooter(s, pageNum++);
+  }
+
+  // ---- 2) أداء لجان التحكيم ----
+  const coms = EXT.committees || [];
+  if(coms.length){
+    const P = REP.projects || [];
+    const comTrack = (c) => { const tm = P.filter(p => (c.members || []).length && p.track); return c.track || ""; };
+    s = pptx.addSlide(); s.background = { color: WHITE };
+    addEyebrow(s, "التحكيم");
+    addTitle(s, "أداء لجان التحكيم");
+    const rows = [[hdr("اللجنة"), hdr("الأعضاء"), hdr("المشاريع", "center"), hdr("المحكّمة", "center"), hdr("التقييمات", "center"), hdr("متوسط النتيجة", "center"), hdr("أدنى – أعلى", "center"), hdr("متوسط الفارق بين المحكّمين", "center")]]
+      .concat(coms.map(c => [
+        { text: c.name, options: { bold: true, color: NAVY } }, cutT((c.members || []).join("، "), 90),
+        { text: String(c.projects), options: { align: "center" } }, { text: String(c.judged), options: { align: "center" } }, { text: String(c.evaluations), options: { align: "center" } },
+        { text: c.avg != null ? String(c.avg) : "—", options: { align: "center", bold: true } },
+        { text: c.min != null ? `${c.min} – ${c.max}` : "—", options: { align: "center" } },
+        { text: c.spread != null ? String(c.spread) : "—", options: { align: "center" } }]));
+    s.addTable(rows, tblOpts(1.5, [0.9, 4.3, 0.9, 0.9, 0.95, 1.25, 1.4, 1.7], 9.5));
+    const avgs = coms.map(c => c.avg).filter(x => x != null);
+    s.addText(`متوسط النتائج بين اللجان يتراوح من ${Math.min(...avgs)} إلى ${Math.max(...avgs)} من 100. «متوسط الفارق بين المحكّمين» هو الفرق بين أعلى وأدنى درجة أعطاها محكّمو اللجنة للمشروع نفسه، ثم المتوسط على مشاريع اللجنة؛ وارتفاعه يدل على تباين في تقدير المحكّمين.`,
+      { x: 0.5, y: 6.0, w: 12.3, h: 0.75, fontSize: 10, color: GRAY_TXT, align: "right", fontFace: FONT, lineSpacingMultiple: 1.2 });
+    addFooter(s, pageNum++);
+
+    // ---- 3) تجانس التقييم ومقارنة المسارين ----
+    s = pptx.addSlide(); s.background = { color: WHITE };
+    addEyebrow(s, "التحكيم");
+    addTitle(s, "تجانس التقييم ومقارنة المسارين");
+    const js = (EXT.judges || []).slice().sort((a, b) => b.dev - a.dev);
+    s.addChart(pptx.ChartType.bar, [{ name: "الفرق عن متوسط زملائه (نقطة من 100)", labels: js.map((_, i) => `م${i + 1}`), values: js.map(j => j.dev) }], {
+      x: 6.7, y: 1.5, w: 6.1, h: 4.4, showLegend: false, showValue: false, chartColors: ["D9A400"], valGridLine: { color: "EEEEEE" },
+      catAxisLabelFontSize: 8, valAxisLabelFontSize: 9, showTitle: true, title: "ميل كل محكّم مقارنة بمتوسط زملائه (مجهول الهوية)", titleFontFace: FONT, titleFontSize: 11 });
+    const tc = EXT.track_criteria || [], trs = [...new Set(tc.map(x => x.track))], crs = [...new Set(tc.sort((a, b) => a.ord - b.ord).map(x => x.crit))];
+    s.addChart(pptx.ChartType.bar, trs.map(t => ({ name: t, labels: crs.map(c => cutT(c.split("(")[0], 28)), values: crs.map(c => (tc.find(x => x.track === t && x.crit === c) || {}).avg || 0) })), {
+      x: 0.5, y: 1.5, w: 6.0, h: 4.4, barDir: "bar", barGrouping: "clustered", showLegend: true, legendPos: "b", legendFontFace: FONT, legendFontSize: 9, chartColors: ["28323C", "D9A400"],
+      catAxisOrientation: "maxMin", catAxisLabelFontFace: FONT, catAxisLabelFontSize: 8.5, valAxisMinVal: 3, valAxisMaxVal: 5, valAxisLabelFontSize: 8,
+      showTitle: true, title: "متوسط كل معيار حسب المسار (من 5)", titleFontFace: FONT, titleFontSize: 11 });
+    const hi = js.filter(j => j.dev >= 10).length, lo = js.filter(j => j.dev <= -10).length;
+    s.addText(`${js.length} محكّمًا: ${hi} منهم أعلى من متوسط زملائهم بـ10 نقاط فأكثر، و${lo} أدنى منه بـ10 نقاط فأكثر. يحدّ متوسط المحكّمين في اللجنة من أثر هذا التباين، ويُقترح في النسخ القادمة جلسة معايرة للمحكّمين قبل التحكيم بأمثلة محكّمة مسبقًا.`,
+      { x: 0.5, y: 6.0, w: 12.3, h: 0.75, fontSize: 10, color: GRAY_TXT, align: "right", fontFace: FONT, lineSpacingMultiple: 1.2 });
+    addFooter(s, pageNum++);
+  }
+
+  // ---- 4) الجهات التعليمية والمدارس ----
+  {
+    const normOrgR = (o) => { const t = String(o || "").trim(); if(!t) return ""; if(/جامع[ةه]\s*القصيم/.test(t)) return "جامعة القصيم";
+      if(/^(طالب )?(حكومي \/ )?ثانو(ي|ية|يه)$/.test(t)) return "مدرسة ثانوية (دون تحديد الاسم)"; return t.replace(/\s+/g, " "); };
+    const orgTypeR = (o) => /جامع/.test(o) ? "جامعة" : /ثانو|مدرس|مدارس|مجمع|متوسط|تعليم|موهوب/.test(o) ? "تعليم عام" : "أخرى";
+    const byOrg = {};
+    (REP.orgs || []).forEach(({ k, n }) => { if(k === "غير محدد") return; const o = normOrgR(k); if(!o) return; (byOrg[o] ||= { n: 0, teams: new Set(), scores: [], wins: 0 }).n += n; });
+    (REP.projects || []).forEach(p => [...new Set((p.orgs || []).map(normOrgR))].forEach(o => { const r = byOrg[o]; if(!r) return; r.teams.add(p.id);
+      if(p.score != null) r.scores.push(p.score); if(p.approved && p.rank && p.rank <= 5) r.wins++; }));
+    const list = Object.entries(byOrg).sort((a, b) => b[1].n - a[1].n);
+    const types = {}; list.forEach(([o, r]) => { const t = orgTypeR(o); types[t] = (types[t] || 0) + r.n; });
+    const unknown = ((REP.orgs || []).find(x => x.k === "غير محدد") || {}).n || 0;
+    for(let k = 0; k < list.length; k += 13){
+      s = pptx.addSlide(); s.background = { color: WHITE };
+      addEyebrow(s, "المشاركة");
+      addTitle(s, k ? "الجهات التعليمية المشاركة (تابع)" : "الجهات التعليمية المشاركة");
+      if(!k) s.addText(`${list.length} جهة تعليمية · ${Object.entries(types).map(([t, n]) => `${t}: ${n} مشاركًا`).join(" · ")}${unknown ? ` · لم يحدد ${unknown} مشاركًا جهته` : ""}`,
+        { x: 0.5, y: 1.4, w: 12.3, h: 0.35, fontSize: 11, color: GRAY_TXT, align: "right", fontFace: FONT });
+      const rows = [[hdr("الجهة"), hdr("النوع", "center"), hdr("المشاركون", "center"), hdr("الفرق", "center"), hdr("متوسط النتيجة", "center"), hdr("مراكز فائزة", "center")]]
+        .concat(list.slice(k, k + 13).map(([o, r]) => [cutT(o, 70), { text: orgTypeR(o), options: { align: "center" } }, { text: String(r.n), options: { align: "center" } },
+          { text: String(r.teams.size), options: { align: "center" } },
+          { text: r.scores.length ? (r.scores.reduce((a, b) => a + b, 0) / r.scores.length).toFixed(1) : "—", options: { align: "center" } },
+          { text: r.wins ? String(r.wins) : "—", options: { align: "center", bold: !!r.wins, color: r.wins ? GOLD : INK } }]));
+      s.addTable(rows, tblOpts(1.85, [5.6, 1.3, 1.25, 1.0, 1.6, 1.55], 9.5));
+      addFooter(s, pageNum++);
+    }
+  }
+
+  // ---- 5) فريق العمل بالأسماء ----
+  const peopleSlide = (eyebrow, title, head, rowsData, colW, perSlide) => {
+    for(let k = 0; k < rowsData.length; k += perSlide){
+      s = pptx.addSlide(); s.background = { color: WHITE };
+      addEyebrow(s, eyebrow);
+      addTitle(s, k ? `${title} (تابع)` : title);
+      const chunk = rowsData.slice(k, k + perSlide), half = Math.ceil(chunk.length / 2);
+      [chunk.slice(0, half), chunk.slice(half)].forEach((part, c) => {
+        if(!part.length) return;
+        s.addTable([head.map((h, i) => hdr(h, i ? "center" : "right"))].concat(part),
+          { x: c === 0 ? 6.75 : 0.5, y: 1.5, w: 6.05, colW, fontSize: 9.5, color: INK, fontFace: FONT, align: "right", border: { type: "solid", color: "E6E1D3", pt: 0.75 }, autoPage: false });
+      });
+      addFooter(s, pageNum++);
+    }
+  };
+  const mentors = EXT.mentors || [], judgesL = EXT.judges_list || [], orgs = EXT.organizers || [];
+  if(mentors.length) peopleSlide("شكر وتقدير", `المرشدون (${mentors.length})`, ["الاسم", "التخصص", "الجلسات"],
+    mentors.map(m => [{ text: m.name, options: { bold: true, color: NAVY } }, { text: cutT(m.spec || "—", 30), options: { align: "center" } }, { text: String(m.held), options: { align: "center" } }]), [2.9, 2.2, 0.95], 22);
+  if(judgesL.length) peopleSlide("شكر وتقدير", `المحكّمون (${judgesL.length})`, ["الاسم", "التخصص", "اللجنة"],
+    judgesL.map(j => [{ text: j.name, options: { bold: true, color: NAVY } }, { text: cutT(j.spec || "—", 30), options: { align: "center" } }, { text: j.committee || "—", options: { align: "center" } }]), [2.8, 2.25, 1.0], 26);
+  if(orgs.length) peopleSlide("شكر وتقدير", `فريق التنظيم (${orgs.length})`, ["الاسم", "الدور"],
+    orgs.map(o => [{ text: o.name, options: { bold: true, color: NAVY } }, { text: o.role, options: { align: "center" } }]), [4.3, 1.75], 26);
+
+  // ============================================================
   // شريحة لقطات من الفعالية (صور مرفوعة من لوحة التحكم)
   // ============================================================
   const { data: reportImagesList } = await sb.storage.from("report-images").list("", { sortBy: { column: "created_at", order: "desc" } });
-  if(reportImagesList && reportImagesList.length){
+  const rootImgs = (reportImagesList || []).filter(f => f.id && /\.(jpe?g|png|webp|gif)$/i.test(f.name));
+  if(rootImgs.length){
     s = pptx.addSlide();
     s.background = { color: WHITE };
     addEyebrow(s, "توثيق بصري");
     addTitle(s, "لقطات من الفعالية");
-    const imgs = reportImagesList.slice(0, 6);
+    const imgs = rootImgs.slice(0, 6);
     const cols = imgs.length <= 2 ? imgs.length : 3;
     const rows_ = Math.ceil(imgs.length / cols);
     const cellW = 11.8 / cols, cellH = 4.9 / rows_;

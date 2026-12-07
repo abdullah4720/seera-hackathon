@@ -353,7 +353,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="report-pptx.js?v=20261207"></script>
+<script src="report-pptx.js?v=20261207b"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
@@ -9211,7 +9211,7 @@ async function renderFinalReportPage(){
     <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px solid var(--gold)"><div><strong>التقرير الختامي التفاعلي</strong><p class="hint" style="margin:4px 0 0">تقرير مؤسسي شامل بـ15 قسمًا: الإحصائيات، والمرشد الذكي، وبطاقة لكل مشروع، والفائزون، ومعرض الصور — قابل للطباعة والحفظ PDF</p></div><a class="btn btn-primary" style="width:auto" href="final-report.html" target="_blank" rel="noopener">فتح التقرير الختامي</a></div>
     <div class="card">
       <h3 style="margin:0 0 10px">محتويات التقرير</h3>
-      <p class="hint" style="margin-bottom:16px">على نهج تقرير «ابتكار إنفاذ» (نحو 40 شريحة، تزيد بالصور): الغلاف · نبذة وأهداف · الهاكثون في أرقام · الخط الزمني · تفاصيل البرنامج والفئات · مميزات المشاركة · البرنامج اليومي · رحلة الهاكثون · لكل مسار: التحدي والمطلوب، المسار في أرقام وتغطية الإرشاد، الحلول والمخرجات · البرنامج بالأرقام · عملية التحكيم · جلسات الإرشاد · الحضور · معايير التحكيم · المرشد الذكي (شريحتان) · الفائزون الأول من كل مسار مع رمز QR · المراكز الخمسة لكل مسار · متوسط الدرجات حسب المعيار · أداء اللجان وتجانس التقييم · نتائج الاستبيانات · آراء المشاركين · التواصل والشهادات · الجهات التعليمية · الملاحظات والدروس المستفادة · المرشدون والمحكّمون وفريق التنظيم بالأسماء · التغطية الإعلامية بالصور حسب المرحلة · الختام. كل الأرقام من قاعدة البيانات لحظة التوليد.</p>
+      <p class="hint" style="margin-bottom:16px">على نهج تقرير «ابتكار إنفاذ» (نحو 40 شريحة، تزيد بالصور): الغلاف · نبذة وأهداف · الهاكثون في أرقام · الخط الزمني · تفاصيل البرنامج والفئات · مميزات المشاركة · البرنامج اليومي · رحلة الهاكثون · لكل مسار: التحدي والمطلوب، المسار في أرقام وتغطية الإرشاد، الحلول والمخرجات · البرنامج بالأرقام · عملية التحكيم · جلسات الإرشاد · الحضور · معايير التحكيم · المرشد الذكي (شريحتان) · ملخص المراكز الخمسة لكل مسار · شريحة تفصيلية لكل مشروع من الخمسة الأوائل (الفكرة، رمز QR، القيمة النبوية، الفئة المستهدفة، نوع المنتج، النتيجة وأقوى المعايير، الفريق والجهة) · متوسط الدرجات حسب المعيار · أداء اللجان وتجانس التقييم · نتائج الاستبيانات · آراء المشاركين · التواصل والشهادات · الجهات التعليمية · الملاحظات والدروس المستفادة · المرشدون والمحكّمون وفريق التنظيم بالأسماء · التغطية الإعلامية بالصور حسب المرحلة · الختام. كل الأرقام من قاعدة البيانات لحظة التوليد.</p>
       <button class="btn btn-primary" id="gen-report-btn" onclick="generateFinalReport()"><i data-lucide="inbox" style="width:14px;height:14px;vertical-align:-2px;display:inline-block"></i> توليد وتحميل التقرير</button>
       <button class="btn btn-ghost btn-sm" id="gen-report-legacy-btn" onclick="generateFinalReportLegacy()" style="margin-inline-start:8px">النسخة السابقة من التقرير</button>
       <div id="report-progress" class="hint" style="margin-top:12px"></div>

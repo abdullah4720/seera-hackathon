@@ -318,25 +318,8 @@
       { x: 0.6, y: 2.45, w: 5.98, h: 2.6, fontSize: 11.5, valign: "top", lineSpacingMultiple: 1.45 });
     T(s, "جزء من محادثات الساعات الأولى لم يُحفظ بسبب خلل تقني أُصلح في حينه؛ فالأرقام تمثل الحد الأدنى من الاستخدام.", { x: 0.6, y: 6.6, w: W - 1.2, h: 0.3, fontSize: 9, color: GRAY });
 
-    // ═══ الفائزون: الأول من كل مسار ═══
+    // ═══ الفائزون: ملخص المراكز ثم شريحة تفصيلية لكل مركز (1–5) في كل مسار ═══
     step("جارٍ إعداد شرائح الفائزين…");
-    const firsts = tracks.map(t => winners.find(p => p.track === t.name && p.rank === 1)).filter(Boolean);
-    for(const p of firsts){
-      s = page(null, "المشاريع الفائزة — الأول من كل مسار");
-      s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 1.9, w: W - 1.2, h: 4.35, rectRadius: 0.1, fill: { color: CARD }, line: { color: LINE, width: 1 } });
-      s.addShape(pptx.ShapeType.rect, { x: W - 4.2, y: 2.1, w: 3.4, h: 0.05, fill: { color: GOLD }, line: { type: "none" } });
-      const link = firstUrl(p.fields?.prototype_link) || p.deck || p.file;
-      const q = qr(link), tx = q ? 3.5 : 0.9;
-      T(s, `مسار ${p.track}`, { x: tx, y: 2.2, w: W - 0.8 - tx, h: 0.32, fontSize: 11.5, bold: true, color: GOLD_D });
-      T(s, p.title, { x: tx, y: 2.52, w: W - 0.8 - tx, h: 0.55, fontSize: 21, bold: true, color: NAVY });
-      T(s, "الفكرة", { x: tx, y: 3.2, w: W - 0.8 - tx, h: 0.3, fontSize: 11, bold: true, color: GOLD_D });
-      T(s, cut(p.desc, 1100), { x: tx, y: 3.5, w: W - 0.8 - tx, h: 2.65, fontSize: descSize(cut(p.desc, 1100)), fit: "shrink", color: INK, valign: "top", lineSpacingMultiple: 1.3 });
-      if(q){ s.addImage({ data: q, x: 0.95, y: 2.35, w: 2.1, h: 2.1 });
-        T(s, firstUrl(p.fields?.prototype_link) ? "النموذج الأولي" : "العرض التقديمي", { x: 0.8, y: 4.5, w: 2.4, h: 0.3, fontSize: 11, bold: true, color: NAVY, align: "center", hyperlink: { url: link } });
-        T(s, "امسح الرمز للاطلاع", { x: 0.8, y: 4.8, w: 2.4, h: 0.25, fontSize: 9, color: GRAY, align: "center" }); }
-      s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 6.35, w: W - 1.2, h: 0.5, rectRadius: 0.08, fill: { color: WHITE }, line: { color: LINE, width: 1 } });
-      T(s, `الفريق: ${(p.members || []).join(" · ") || p.team}`, { x: 0.8, y: 6.35, w: W - 1.6, h: 0.5, fontSize: 10.5, color: NAVY, valign: "middle" });
-    }
     if(winners.length){
       s = page(null, "المشاريع الفائزة");
       tracks.forEach((t, i) => {
@@ -352,6 +335,57 @@
           T(s, String(p.score), { x: x + 0.1, y, w: 0.85, h: 0.78, fontSize: 14, bold: true, color: GOLD_D, align: "center", valign: "middle" });
         });
       });
+    }
+
+    const critName = Object.fromEntries((R.criteria || []).map(c => [c.id, c.name.split("(")[0].trim()]));
+    const valF = v => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return !t || /^(لا يوجد|لا|-|—|null|undefined)$/i.test(t) ? "" : t; };
+    const box = (s, x, y, w, h, fill, lc) => s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.08, fill: { color: fill || CARD }, line: { color: lc || LINE, width: 1 } });
+    for(const t of tracks){
+      const w5 = winners.filter(p => p.track === t.name).sort((a, b) => a.rank - b.rank);
+      for(const p of w5){
+        const f = p.fields || {}, med = ["F7C30D", "C9CFD6", "C98A4E"][p.rank - 1] || "E4DECF";
+        s = pptx.addSlide({ masterName: "PAGE" });
+        T(s, `المشاريع الفائزة · مسار ${p.track}`, { x: 3.1, y: 0.95, w: W - 3.7, h: 0.3, fontSize: 11, bold: true, color: GOLD_D });
+        // شارة المركز
+        s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 1.05, w: 2.3, h: 0.55, rectRadius: 0.27, fill: { color: med }, line: { type: "none" } });
+        T(s, PLACE[p.rank], { x: 0.6, y: 1.05, w: 2.3, h: 0.55, fontSize: 14, bold: true, color: NAVY, align: "center", valign: "middle" });
+        T(s, p.title, { x: 3.1, y: 1.25, w: W - 3.7, h: 0.6, fontSize: 23, bold: true, color: NAVY, fit: "shrink" });
+        // الفكرة + QR
+        box(s, 0.6, 1.95, W - 1.2, 2.75);
+        const proto = firstUrl(f.prototype_link), link = proto || p.deck || p.file, q = qr(link), tx = q ? 2.95 : 0.85;
+        if(q){
+          s.addImage({ data: q, x: 0.95, y: 2.1, w: 1.7, h: 1.7 });
+          T(s, proto ? "النموذج الأولي" : "العرض التقديمي", { x: 0.75, y: 3.85, w: 2.1, h: 0.28, fontSize: 10.5, bold: true, color: NAVY, align: "center", hyperlink: { url: link } });
+          T(s, "امسح الرمز للاطلاع", { x: 0.75, y: 4.13, w: 2.1, h: 0.25, fontSize: 8.5, color: GRAY, align: "center" });
+        }
+        T(s, `الفكرة · ${p.code}`, { x: tx, y: 2.08, w: W - 0.85 - tx, h: 0.3, fontSize: 11.5, bold: true, color: GOLD_D });
+        const d = cut(p.desc || "—", 1300), n = d.length;
+        T(s, d, { x: tx, y: 2.42, w: W - 0.85 - tx, h: 2.2, fontSize: n <= 350 ? 13 : n <= 650 ? 11.5 : n <= 950 ? 10.5 : 9.5, color: INK, valign: "top", lineSpacingMultiple: 1.22 });
+        // بطاقات المشروع (يمين) + التقييم (يسار)
+        const pt = productType(f) === "غير محدد" ? valF(f.project_type) : productType(f);
+        const chips = [["القيمة النبوية", valF(f.prophetic_value)], ["محور السيرة", valF(f.seerah_focus)], ["الفئة المستهدفة", valF(f.target_audience)], ["نوع المنتج", pt], ["الأدوات والتقنيات", valF(f.tools)]].filter(c => c[1]).slice(0, 4);
+        chips.forEach((c, i) => {
+          const cw = 3.6, ch = 0.72, x = W - 0.6 - ((i % 2) + 1) * cw - (i % 2) * 0.15, y = 4.85 + Math.floor(i / 2) * (ch + 0.12);
+          box(s, x, y, cw, ch);
+          T(s, c[0], { x: x + 0.12, y: y + 0.06, w: cw - 0.24, h: 0.24, fontSize: 9, bold: true, color: GOLD_D });
+          T(s, cut(c[1], 95), { x: x + 0.12, y: y + 0.3, w: cw - 0.24, h: 0.4, fontSize: c[1].length > 55 ? 8 : 9.5, color: NAVY, valign: "top", fit: "shrink" });
+        });
+        const ex = 0.6, ew = W - 1.2 - 2 * 3.6 - 0.15 - 0.2;
+        box(s, ex, 4.85, ew, 1.56, "FFF8E1", "F3E2A9");
+        T(s, String(p.score ?? "—"), { x: ex + ew - 1.55, y: 4.95, w: 1.4, h: 0.6, fontSize: 28, bold: true, color: GOLD_D, align: "center" });
+        T(s, "النتيجة من 100", { x: ex + ew - 1.55, y: 5.55, w: 1.4, h: 0.25, fontSize: 8.5, color: GRAY, align: "center" });
+        T(s, [`${num(p.judges)} محكّمين`, p.mentoring > 0 ? `${num(p.mentoring)} جلسات إرشاد` : "", p.ai_questions > 0 ? `${num(p.ai_questions)} سؤالًا للمرشد الذكي` : ""].filter(Boolean).join(" · "), { x: ex + ew - 1.65, y: 5.85, w: 1.6, h: 0.5, fontSize: 8, color: GRAY, align: "center", valign: "top" });
+        const top = Object.entries(p.criteria || {}).filter(([k]) => critName[k]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+        T(s, "أقوى المعايير (من 5)", { x: ex + 0.15, y: 4.95, w: ew - 1.85, h: 0.26, fontSize: 9.5, bold: true, color: NAVY });
+        top.forEach(([k, v], i) => {
+          T(s, cut(critName[k], 40), { x: ex + 0.55, y: 5.27 + i * 0.36, w: ew - 2.4, h: 0.3, fontSize: 8.5, color: INK, valign: "middle", fit: "shrink" });
+          T(s, Number(v).toFixed(1), { x: ex + 0.12, y: 5.27 + i * 0.36, w: 0.4, h: 0.3, fontSize: 9.5, bold: true, color: GOLD_D, align: "left", valign: "middle" });
+        });
+        // الفريق
+        box(s, 0.6, 6.5, W - 1.2, 0.45, WHITE);
+        const orgs = [...new Set((p.orgs || []).map(normOrg).filter(Boolean))].join("، ");
+        T(s, `الفريق «${p.team}»: ${(p.members || []).join(" · ") || "—"}${orgs ? ` — ${orgs}` : ""}`, { x: 0.8, y: 6.5, w: W - 1.6, h: 0.45, fontSize: 10, color: NAVY, valign: "middle", fit: "shrink" });
+      }
     }
 
     // ═══ متوسط الدرجات حسب المعيار ═══

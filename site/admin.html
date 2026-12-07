@@ -353,7 +353,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="report-pptx.js?v=20261206"></script>
+<script src="report-pptx.js?v=20261207"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
@@ -9217,6 +9217,12 @@ async function renderFinalReportPage(){
       <div id="report-progress" class="hint" style="margin-top:12px"></div>
     </div>
     <div class="card">
+      <h3 style="margin:0 0 10px">دليل المشاريع (PowerPoint)</h3>
+      <p class="hint" style="margin-bottom:16px">على نهج دليل «ابتكار إنفاذ»: غلاف · عن الدليل · فهرس المشاريع · فاصل لكل مسار · شريحة لكل مشروع (الفكرة، القيمة النبوية، محور السيرة، الفئة المستهدفة، نوع المنتج، رمز QR للنموذج أو العرض، أعضاء الفريق والجهة). لا تظهر الدرجات ولا المراكز، وتُستبعد الفرق الغائبة عن التحكيم.</p>
+      <button class="btn btn-primary" id="gen-guide-btn" onclick="generateProjectsGuide()">توليد وتحميل دليل المشاريع</button>
+      <div id="guide-progress" class="hint" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
       <div class="toolbar" style="margin-bottom:14px">
         <div><h3 style="margin:0">صور التقرير (لقطات من الفعالية)</h3><p class="hint" style="margin:2px 0 0">حتى 6 صور — تُدرج تلقائيًا بشريحة مخصّصة بالتقرير</p></div>
         <label class="btn btn-primary" style="cursor:pointer;margin:0">
@@ -9269,6 +9275,16 @@ async function generateFinalReport(){
     progress.textContent = "تم توليد التقرير وتحميله ✓";
     logActivity("توليد التقرير النهائي (PowerPoint)", "report", null, {});
   }catch(e){ console.error(e); progress.textContent = "تعذّر توليد التقرير: " + (e.message || e); }
+  btn.disabled = false;
+}
+async function generateProjectsGuide(){
+  const btn = document.getElementById("gen-guide-btn"), progress = document.getElementById("guide-progress");
+  btn.disabled = true;
+  try{
+    const n = await SeeraReport.buildGuide(sb, { onStep: t => progress.textContent = t });
+    progress.textContent = `تم توليد دليل المشاريع (${n} مشروعًا) وتحميله ✓`;
+    logActivity("توليد دليل المشاريع (PowerPoint)", "report", null, { projects: n });
+  }catch(e){ console.error(e); progress.textContent = "تعذّر توليد الدليل: " + (e.message || e); }
   btn.disabled = false;
 }
 async function generateFinalReportLegacy(){

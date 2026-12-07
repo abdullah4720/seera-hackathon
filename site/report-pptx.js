@@ -19,6 +19,12 @@
   const cut = (t, n) => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
   const dAr = d => d ? new Date(d).toLocaleDateString("ar-SA-u-nu-latn-ca-gregory", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" }) : "—";
   const tAr = d => d ? new Date(d).toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+  // تضمين اتجاه RTL داخل النص نفسه حتى تُعرض علامات الترقيم صحيحة في كل العارضات (Keynote، iOS، Google Slides)
+  const RLE = "\u202B", PDF_ = "\u202C";
+  const rtl = t => typeof t === "string" ? (/[\u0600-\u06FF]/.test(t) ? t.split("\n").map(l => RLE + l + PDF_).join("\n") : t)
+    : Array.isArray(t) ? t.map(x => typeof x === "string" ? rtl(x) : Object.assign({}, x, { text: rtl(x.text) })) : t;
+  const descSize = t => { const n = String(t || "").length; return n <= 420 ? 12.5 : n <= 700 ? 11 : n <= 1000 ? 10 : 9; };
+  const firstUrl = v => (String(v || "").match(/https?:\/\/[^\s,،]+/i) || [null])[0];
   const sortE = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
 
   function productType(f){
@@ -40,7 +46,8 @@
       return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); }catch{ return null; }
   }
   function qr(url){
-    try{ if(typeof qrcode === "undefined" || !url) return null; const q = qrcode(0, "M"); q.addData(url); q.make(); return q.createDataURL(6, 2); }catch{ return null; }
+    try{ if(typeof qrcode === "undefined" || !url) return null; let u = String(url); try{ u = encodeURI(decodeURI(u)); }catch{ u = encodeURI(u); }
+      const q = qrcode(0, "M"); q.addData(u); q.make(); return q.createDataURL(6, 2); }catch{ return null; }
   }
 
   // وصف المسارين من الموقع الرسمي (التحدي والمطلوب)
@@ -83,7 +90,7 @@
       { line: { x: W / 2 + 0.75, y: 0.47, w: W / 2 - 1.6, h: 0, line: { color: LINE, width: 1 } } }
     ], slideNumber: { x: 0.45, y: 7.05, w: 0.5, h: 0.3, fontFace: FONT, fontSize: 9, color: "A0A7AF" } });
 
-    const T = (s, t, o) => s.addText(t, Object.assign({ fontFace: FONT, isTextBox: true, margin: 0, rtlMode: true, align: "right", color: INK }, o));
+    const T = (s, t, o) => s.addText(rtl(t), Object.assign({ fontFace: FONT, isTextBox: true, margin: 0, rtlMode: true, align: "right", color: INK }, o));
     const page = (eyebrow, title) => {
       const s = pptx.addSlide({ masterName: "PAGE" });
       if(eyebrow) T(s, eyebrow, { x: 0.6, y: 0.95, w: W - 1.2, h: 0.3, fontSize: 11, bold: true, color: GOLD_D });
@@ -112,7 +119,7 @@
       s.addShape(pptx.ShapeType.roundRect, { x: x + 0.55 + (w * 0.42 - 0.65) - bw, y: y + 0.1, w: bw, h: 0.14, rectRadius: 0.07, fill: { color: color || TEAL }, line: { type: "none" } });
       T(s, txt != null ? String(txt) : String(val), { x, y, w: 0.5, h: 0.32, fontSize: 9.5, color: GRAY, align: "left", valign: "middle" });
     };
-    const rtlRows = rows => rows.map(r => r.slice().reverse());
+    const rtlRows = rows => rows.map(r => r.slice().reverse().map(c => typeof c === "string" ? rtl(c) : (c && typeof c === "object" ? Object.assign({}, c, { text: rtl(String(c.text)) }) : c)));
     const table = (s, head, rows, y, colW, fs) => {
       const hd = head.map((h, i) => ({ text: h, options: { bold: true, color: WHITE, fill: { color: NAVY }, align: i ? "center" : "right" } }));
       s.addTable(rtlRows([hd].concat(rows)), { x: 0.6, y, w: W - 1.2, colW: colW.slice().reverse(), fontFace: FONT, fontSize: fs || 10.5, color: INK, align: "right",
@@ -249,7 +256,7 @@
       T(s, (top.length ? top : tp.slice(0, 6)).map(p => cut(p.title, 38)).join("  ·  "), { x: 6.95, y: 5.35, w: 5.6, h: 1.3, fontSize: 10, color: INK, valign: "top", lineSpacingMultiple: 1.3 });
       s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 2.05, w: 5.98, h: 4.75, rectRadius: 0.08, fill: { color: CARD }, line: { color: LINE, width: 1 } });
       T(s, "المخرجات المتحققة", { x: 0.8, y: 2.2, w: 5.6, h: 0.35, fontSize: 13, bold: true, color: GOLD_D });
-      const protos = tp.filter(p => /^https?:\/\//i.test(String(p.fields?.prototype_link || "").trim())).length;
+      const protos = tp.filter(p => firstUrl(p.fields?.prototype_link)).length;
       const decks = tp.filter(p => p.deck).length;
       [[`${num(tp.length)} مشروعًا`, "مقدّمًا ببيانات كاملة على المنصة"], [`${num(tp.filter(p => p.fields?.has_prototype === true || p.fields?.has_prototype === "true").length)} نموذجًا أوليًا`, "بحسب ما أفادت به الفرق"],
        [`${num(protos)} نموذجًا منشورًا`, "برابط قابل للتجربة"], [`${num(decks)} عرضًا تقديميًا`, "مرفوعًا على المنصة"], [`${num(tp.filter(p => String(p.fields?.content_sources || "").trim().length > 3).length)} مشروعًا`, "وثّق مصادره من كتب السيرة والحديث"]]
@@ -318,14 +325,14 @@
       s = page(null, "المشاريع الفائزة — الأول من كل مسار");
       s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 1.9, w: W - 1.2, h: 4.35, rectRadius: 0.1, fill: { color: CARD }, line: { color: LINE, width: 1 } });
       s.addShape(pptx.ShapeType.rect, { x: W - 4.2, y: 2.1, w: 3.4, h: 0.05, fill: { color: GOLD }, line: { type: "none" } });
-      const link = /^https?:\/\//i.test(String(p.fields?.prototype_link || "").trim()) ? String(p.fields.prototype_link).trim() : (p.deck || p.file);
+      const link = firstUrl(p.fields?.prototype_link) || p.deck || p.file;
       const q = qr(link), tx = q ? 3.5 : 0.9;
       T(s, `مسار ${p.track}`, { x: tx, y: 2.2, w: W - 0.8 - tx, h: 0.32, fontSize: 11.5, bold: true, color: GOLD_D });
       T(s, p.title, { x: tx, y: 2.52, w: W - 0.8 - tx, h: 0.55, fontSize: 21, bold: true, color: NAVY });
       T(s, "الفكرة", { x: tx, y: 3.2, w: W - 0.8 - tx, h: 0.3, fontSize: 11, bold: true, color: GOLD_D });
-      T(s, cut(p.desc, 560), { x: tx, y: 3.5, w: W - 0.8 - tx, h: 2.6, fontSize: 11, color: INK, valign: "top", lineSpacingMultiple: 1.3 });
+      T(s, cut(p.desc, 1100), { x: tx, y: 3.5, w: W - 0.8 - tx, h: 2.65, fontSize: descSize(cut(p.desc, 1100)), fit: "shrink", color: INK, valign: "top", lineSpacingMultiple: 1.3 });
       if(q){ s.addImage({ data: q, x: 0.95, y: 2.35, w: 2.1, h: 2.1 });
-        T(s, /^https?:\/\//i.test(String(p.fields?.prototype_link || "").trim()) ? "النموذج الأولي" : "العرض التقديمي", { x: 0.8, y: 4.5, w: 2.4, h: 0.3, fontSize: 11, bold: true, color: NAVY, align: "center", hyperlink: { url: link } });
+        T(s, firstUrl(p.fields?.prototype_link) ? "النموذج الأولي" : "العرض التقديمي", { x: 0.8, y: 4.5, w: 2.4, h: 0.3, fontSize: 11, bold: true, color: NAVY, align: "center", hyperlink: { url: link } });
         T(s, "امسح الرمز للاطلاع", { x: 0.8, y: 4.8, w: 2.4, h: 0.25, fontSize: 9, color: GRAY, align: "center" }); }
       s.addShape(pptx.ShapeType.roundRect, { x: 0.6, y: 6.35, w: W - 1.2, h: 0.5, rectRadius: 0.08, fill: { color: WHITE }, line: { color: LINE, width: 1 } });
       T(s, `الفريق: ${(p.members || []).join(" · ") || p.team}`, { x: 0.8, y: 6.35, w: W - 1.6, h: 0.5, fontSize: 10.5, color: NAVY, valign: "middle" });
@@ -502,5 +509,130 @@
     await pptx.writeFile({ fileName: `التقرير-النهائي-هاكثون-السيرة-النبوية-${new Date().toISOString().slice(0, 10)}.pptx` });
   }
 
-  window.SeeraReport = { build };
+  /* ============================================================
+     دليل مشاريع هاكثون السيرة النبوية — شريحة لكل مشروع (دون درجات أو مراكز)
+     يستبعد الفرق الغائبة عن التحكيم.
+     ============================================================ */
+  async function buildGuide(sb, opts = {}){
+    const step = opts.onStep || (() => {});
+    if(typeof PptxGenJS === "undefined") throw new Error("مكتبة PowerPoint غير محمّلة");
+    step("جارٍ تجميع بيانات المشاريع…");
+    const rep = await sb.rpc("get_final_report");
+    if(rep.error) throw rep.error;
+    const R = rep.data || {}, tracks = R.tracks || [];
+    const P = (R.projects || []).filter(p => !p.absent)
+      .sort((a, b) => tracks.findIndex(t => t.name === a.track) - tracks.findIndex(t => t.name === b.track) || String(a.code).localeCompare(String(b.code), "en", { numeric: true }));
+    const [B_COVER, B_CLOSE, B_WM] = await Promise.all(["brand/cover.jpg", "brand/closing.jpg", "brand/wm-dark.png"].map(toData));
+
+    const pptx = new PptxGenJS();
+    pptx.layout = "LAYOUT_WIDE"; pptx.rtlMode = true;
+    pptx.title = "دليل مشاريع هاكثون السيرة النبوية"; pptx.author = "منصة هاكثون السيرة النبوية"; pptx.company = "جامعة القصيم";
+    pptx.defineSlideMaster({ title: "PAGE", background: { color: WHITE }, objects: [
+      ...(B_WM ? [{ image: { data: B_WM, x: (W - 1.25) / 2, y: 0.2, w: 1.25, h: 0.5 } }] : []),
+      { line: { x: 0.85, y: 0.47, w: W / 2 - 1.6, h: 0, line: { color: LINE, width: 1 } } },
+      { line: { x: W / 2 + 0.75, y: 0.47, w: W / 2 - 1.6, h: 0, line: { color: LINE, width: 1 } } }
+    ], slideNumber: { x: 0.45, y: 7.05, w: 0.5, h: 0.3, fontFace: FONT, fontSize: 9, color: "A0A7AF" } });
+    const T = (s, t, o) => s.addText(rtl(t), Object.assign({ fontFace: FONT, isTextBox: true, margin: 0, rtlMode: true, align: "right", color: INK }, o));
+    const page = (eyebrow, title) => {
+      const s = pptx.addSlide({ masterName: "PAGE" });
+      if(eyebrow) T(s, eyebrow, { x: 0.6, y: 0.95, w: W - 1.2, h: 0.3, fontSize: 11, bold: true, color: GOLD_D });
+      T(s, title, { x: 0.6, y: eyebrow ? 1.25 : 1.05, w: W - 1.2, h: 0.6, fontSize: 25, bold: true, color: NAVY, fit: "shrink" });
+      return s;
+    };
+    const box = (s, x, y, w, h, fill) => s.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.08, fill: { color: fill || CARD }, line: { color: LINE, width: 1 } });
+    const val = v => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return !t || /^(لا يوجد|لا|-|—|null|undefined)$/i.test(t) ? "" : t; };
+
+    // ═══ الغلاف ═══
+    step("جارٍ بناء الدليل…");
+    let s = pptx.addSlide();
+    if(B_COVER) s.background = { data: B_COVER }; else s.background = { color: NAVY };
+    s.addShape(pptx.ShapeType.rect, { x: 9.35, y: 4.45, w: 3.0, h: 0.05, fill: { color: GOLD }, line: { type: "none" } });
+    T(s, "دليل المشاريع", { x: 5.3, y: 4.55, w: 7.05, h: 0.75, fontSize: 34, bold: true, color: WHITE });
+    T(s, `هاكثون السيرة النبوية · ${P.length} مشروعًا`, { x: 5.3, y: 5.3, w: 7.05, h: 0.4, fontSize: 15, color: GOLD_L });
+    T(s, "3 – 5 ديسمبر 2026م · جامعة القصيم", { x: 5.3, y: 5.75, w: 7.05, h: 0.3, fontSize: 11, color: "C9D1D9" });
+
+    // ═══ تعريف ═══
+    s = page(null, "عن الدليل");
+    T(s, `يضم هذا الدليل المشاريع التي عرضتها الفرق المشاركة في هاكثون السيرة النبوية الذي نظمته جامعة القصيم بالشراكة مع ${CHAIR}، خلال الفترة 3 – 5 ديسمبر 2026م. لكل مشروع شريحة تعرض فكرته والقيمة النبوية التي يخدمها والفئة المستهدفة ونوع المنتج وأعضاء الفريق، مع رمز QR للاطلاع على النموذج الأولي أو العرض التقديمي متى توفر.`,
+      { x: 0.6, y: 1.9, w: W - 1.2, h: 1.3, fontSize: 13.5, lineSpacingMultiple: 1.35, valign: "top" });
+    const members = P.reduce((a, p) => a + (p.members || []).length, 0);
+    [[P.length, "مشروعًا"], [tracks.length, "مسار"], [members, "مشاركًا ومشاركة"], [new Set(P.flatMap(p => (p.orgs || []).filter(Boolean))).size, "جهة تعليمية"]].forEach((k, i) => {
+      const w = 2.85, x = W - 0.6 - (i + 1) * w - i * 0.22;
+      box(s, x, 3.6, w, 1.6);
+      T(s, String(k[0]), { x, y: 3.8, w, h: 0.7, fontSize: 30, bold: true, color: i < 2 ? GOLD_D : NAVY, align: "center" });
+      T(s, k[1], { x, y: 4.55, w, h: 0.4, fontSize: 12, color: GRAY, align: "center" });
+    });
+    T(s, "المشاريع مرتبة حسب المسار ثم رقم المشروع، ولا يعكس ترتيبها أي تقييم.", { x: 0.6, y: 5.6, w: W - 1.2, h: 0.35, fontSize: 11, color: GRAY });
+
+    // ═══ الفهرس ═══
+    const idxRows = P.map(p => [p.code, p.title, p.track]);
+    const pages = Math.max(1, Math.ceil(P.length / 36)), per = Math.ceil(P.length / pages), half = Math.ceil(per / 2);
+    for(let k = 0; k < idxRows.length; k += per){
+      s = page("الفهرس", k ? "فهرس المشاريع (تابع)" : "فهرس المشاريع");
+      const chunk = P.slice(k, k + per);
+      [chunk.slice(0, half), chunk.slice(half)].forEach((part, c) => {
+        if(!part.length) return;
+        const rows = [[{ text: "المشروع", options: { bold: true, color: WHITE, fill: { color: NAVY } } }, { text: "الرقم", options: { bold: true, color: WHITE, fill: { color: NAVY }, align: "center" } }]]
+          .concat(part.map(p => [cut(p.title, 46), { text: p.code, options: { align: "center", color: GOLD_D, bold: true } }]));
+        s.addTable(rows.map(r => r.slice().reverse().map(x => typeof x === "string" ? rtl(x) : Object.assign({}, x, { text: rtl(String(x.text)) }))),
+          { x: c === 0 ? 6.75 : 0.6, y: 1.95, w: 5.98, colW: [0.95, 5.03], fontFace: FONT, fontSize: 9.5, color: INK, align: "right", border: { type: "solid", color: LINE, pt: 0.75 }, autoPage: false, rowH: half > 16 ? 0.26 : 0.29 });
+      });
+    }
+
+    // ═══ لكل مسار: فاصل ثم شريحة لكل مشروع ═══
+    for(const t of tracks){
+      const info = TRACK_INFO[t.code] || {};
+      const tp = P.filter(p => p.track === t.name);
+      if(!tp.length) continue;
+      s = pptx.addSlide();
+      s.background = { color: NAVY };
+      s.addShape(pptx.ShapeType.rect, { x: W - 3.6, y: 2.55, w: 3.0, h: 0.06, fill: { color: GOLD }, line: { type: "none" } });
+      T(s, "المسار", { x: 0.6, y: 2.0, w: W - 1.2, h: 0.4, fontSize: 14, color: GOLD_L });
+      T(s, t.name, { x: 0.6, y: 2.75, w: W - 1.2, h: 0.8, fontSize: 34, bold: true, color: WHITE });
+      T(s, t.desc || "", { x: 0.6, y: 3.65, w: W - 1.2, h: 0.6, fontSize: 14, color: "C9D1D9" });
+      if(info.challenge) T(s, `التحدي: ${info.challenge}`, { x: 0.6, y: 4.4, w: W - 1.2, h: 0.8, fontSize: 13, color: "E6E9EC", lineSpacingMultiple: 1.25, valign: "top" });
+      T(s, `${tp.length} مشروعًا`, { x: 0.6, y: 5.6, w: W - 1.2, h: 0.5, fontSize: 20, bold: true, color: GOLD_L });
+
+      step(`جارٍ إعداد مشاريع مسار ${t.name}…`);
+      for(const p of tp){
+        const f = p.fields || {};
+        s = page(`مسار ${p.track} · ${p.code}`, p.title);
+        box(s, 0.6, 1.95, W - 1.2, 3.25);
+        const proto = firstUrl(f.prototype_link);
+        const link = proto || p.deck || p.file, q = qr(link), tx = q ? 3.35 : 0.85;
+        if(q){
+          s.addImage({ data: q, x: 0.95, y: 2.2, w: 2.05, h: 2.05 });
+          T(s, proto ? "النموذج الأولي" : "العرض التقديمي", { x: 0.75, y: 4.3, w: 2.45, h: 0.3, fontSize: 11, bold: true, color: NAVY, align: "center", hyperlink: { url: link } });
+          T(s, "امسح الرمز للاطلاع", { x: 0.75, y: 4.6, w: 2.45, h: 0.25, fontSize: 9, color: GRAY, align: "center" });
+        }
+        T(s, "الفكرة", { x: tx, y: 2.1, w: W - 0.85 - tx, h: 0.3, fontSize: 12, bold: true, color: GOLD_D });
+        const d = cut(p.desc || "—", 1300);
+        const n = d.length, fz = n <= 420 ? 14 : n <= 700 ? 12.5 : n <= 1000 ? 11.5 : 10.5;
+        T(s, d, { x: tx, y: 2.45, w: W - 0.85 - tx, h: 2.65, fontSize: fz, color: INK, valign: "top", lineSpacingMultiple: 1.25 });
+        const pt = productType(f) === "غير محدد" ? val(f.project_type) : productType(f);
+        const chips = [["القيمة النبوية", val(f.prophetic_value)], ["محور السيرة", val(f.seerah_focus)], ["الفئة المستهدفة", val(f.target_audience)], ["نوع المنتج", pt], ["الأدوات والتقنيات", val(f.tools)]]
+          .filter(c => c[1]).slice(0, 4);
+        chips.forEach((c, i) => {
+          const n = chips.length, w = (W - 1.2 - 0.2 * (n - 1)) / n, x = W - 0.6 - (i + 1) * w - i * 0.2, y = 5.35;
+          box(s, x, y, w, 0.95);
+          T(s, c[0], { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.28, fontSize: 10, bold: true, color: GOLD_D });
+          T(s, cut(c[1], 120), { x: x + 0.15, y: y + 0.38, w: w - 0.3, h: 0.52, fontSize: c[1].length > 60 ? 9 : 10.5, color: NAVY, valign: "top", fit: "shrink" });
+        });
+        box(s, 0.6, 6.45, W - 1.2, 0.5, WHITE);
+        const orgs = [...new Set((p.orgs || []).map(normOrg).filter(Boolean))].join("، ");
+        T(s, `الفريق «${p.team}»: ${(p.members || []).join(" · ") || "—"}${orgs ? ` — ${orgs}` : ""}`, { x: 0.8, y: 6.45, w: W - 1.6, h: 0.5, fontSize: 10.5, color: NAVY, valign: "middle", fit: "shrink" });
+      }
+    }
+
+    // ═══ الختام ═══
+    s = pptx.addSlide();
+    if(B_CLOSE) s.background = { data: B_CLOSE }; else { s.background = { color: NAVY }; T(s, "شكرًا لكم", { x: 5.3, y: 4.5, w: 7.05, h: 0.8, fontSize: 36, bold: true, color: WHITE }); }
+    T(s, `جامعة القصيم · ${CHAIR}`, { x: 4.3, y: 6.55, w: 8.05, h: 0.4, fontSize: 11, color: "E6E9EC" });
+
+    step("جارٍ حفظ الملف…");
+    await pptx.writeFile({ fileName: `دليل-مشاريع-هاكثون-السيرة-النبوية-${new Date().toISOString().slice(0, 10)}.pptx` });
+    return P.length;
+  }
+
+  window.SeeraReport = { build, buildGuide };
 })();
